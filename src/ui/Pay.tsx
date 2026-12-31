@@ -1,0 +1,138 @@
+import { useMemo, useState } from "react";
+import { decodeRequest, type PayRequest } from "../core/request";
+import { LIVE } from "../mode";
+import { payLink } from "../pay/anomapay";
+import { demoSender, OUTCOME_KEY, type DemoOutcome } from "../pay/demo";
+import type { PayResult, PayStage } from "../pay/source";
+import { load, save } from "../store";
+import { Confirm, money } from "./parts";
+
+export function PayScreen({ hash }: { hash: string }) {
+  const request = useMemo(() => decodeRequest(hash), [hash]);
+  if (!request) return <Stop title="This payment link is not complete" text="Ask the attendant to show the QR code again, then scan it." />;
+  return <Pay request={request} />;
+}
+
+const Stop = ({ title, text }: { title: string; text: string }) => (
+  <div className="page pay"><h1>{title}</h1><p className="lead">{text}</p></div>
+);
+
+type Step = { at: "review" } | { at: "working"; stage: PayStage } | { at: "done"; result: PayResult };
+
+function Pay({ request }: { request: PayRequest }) {
+  const [step, setStep] = useState<Step>({ at: "review" });
+  const [late, setLate] = useState(() => Date.now() > request.expires);
+  const [before] = useState(() => load("ede2:sent").some(s => s.address === request.address && s.due === request.due.toString()));
+  const price = money(request.due, request.symbol);
+
+  const pay = async () => {
+    if (Date.now() > request.expires) return setLate(true);
+    setStep({ at: "working", stage: "approve" });
+    const result = await demoSender.pay(request, stage => setStep({ at: "working", stage })).catch((): PayResult => "unknown");
+    if (result === "sent" || result === "unknown")
+      save("ede2:sent", [...load("ede2:sent"), { address: request.address, due: request.due.toString() }]);
+    setStep({ at: "done", result });
+  };
+
+  if (step.at === "working") return <Working price={price} shop={request.shop} stage={step.stage} />;
+  if (step.at === "done" && step.result === "sent")
+    return <Stop title={`${price} sent`} text="Now wait for the attendant's screen to turn green. That screen is the proof of payment, not this one." />;
+  if (step.at === "done" && step.result === "unknown")
+    return (
+      <div className="page pay">
+        <h1>Don't pay again yet</h1>
+        <p className="lead" role="alert">The connection was lost, so we don't know if your {price} was sent. Ask the attendant if it has entered.</p>
+        <PayAgain price={price} onYes={pay} />
+      </div>
+    );
+  if (late) return <Stop title="This QR code is too old" text="No money left your account. Ask the attendant to show the QR code again, then scan it." />;
+
+  const failed = step.at === "done" ? step.result : undefined;
+  return (
+    <div className="page pay">
+      <div>
+        <h1>Pay {request.shop}</h1>
+        <p className="total">{price}</p>
+      </div>
+      {failed && (
+        <p className="note" role="alert">{failed === "declined"
+          ? "You didn't approve the payment. No money left your account."
+          : `You don't have enough ${request.symbol} in AnomaPay. No money left your account. Add money, then try again.`}</p>
+      )}
+      <section aria-labelledby="sees">
+        <h2 id="sees">Who can see this payment?</h2>
+        <dl className="sees">
+          <div><dt>{request.shop}</dt><dd>That this sale was paid, how much and when. The payment doesn't show them your wallet or balance.</dd></div>
+          <div><dt>The public</dt><dd>Not who you paid or how much. But adding money to AnomaPay from a wallet is public.</dd></div>
+          <div><dt>AnomaPay</dt><dd>Its services briefly see who paid, who was paid and how much, so they can process it.</dd></div>
+        </dl>
+      </section>
+      {LIVE ? <PayWithAnomaPay request={request} price={price} before={before} onLate={() => setLate(true)} /> : before ? (
+        <>
+          <p className="note">This phone may have already sent {price} for this sale. Ask the attendant if it has entered.</p>
+          <PayAgain price={price} onYes={pay} />
+        </>
+      ) : <button className="primary" onClick={pay}>{failed ? "Try again" : `Pay ${price} privately`}</button>}
+      {!LIVE && <DemoChoices />}
+    </div>
+  );
+}
+
+/** Real money: AnomaPay's own app takes the payment, so this page never touches the customer's money. */
+function PayWithAnomaPay({ request, price, before, onLate }: { request: PayRequest; price: string; before: boolean; onLate: () => void }) {
+  const leave = (e: React.MouseEvent) => {
+    if (Date.now() > request.expires) { e.preventDefault(); return onLate(); }
+    save("ede2:sent", [...load("ede2:sent"), { address: request.address, due: request.due.toString() }]);
+  };
+  return (
+    <>
+      {before && <p className="note">This phone has already opened AnomaPay for this sale. If you paid, don't pay again. Ask the attendant if it has entered.</p>}
+      <a className={`button ${before ? "secondary" : "primary"}`} href={payLink(request)} onClick={leave} rel="noreferrer">
+        {before ? "Open AnomaPay again" : `Pay ${price} with AnomaPay`}</a>
+      <p className="muted">AnomaPay will open with the shop and amount filled in. Check that it says {price} on BNB Chain. It shows any fee before you pay.
+        Then wait for the attendant's screen to turn green.</p>
+    </>
+  );
+}
+
+const PayAgain = ({ price, onYes }: { price: string; onYes: () => void }) => (
+  <Confirm label="Pay again" yes="Pay again" question={`This sends another ${price}. Only do this if the attendant says nothing has entered.`} onYes={onYes} />
+);
+
+const stages: [PayStage, string][] = [
+  ["approve", "Approve the payment"], ["protect", "Hide the details from the public"], ["send", "Send it to the shop"],
+];
+
+function Working({ price, shop, stage }: { price: string; shop: string; stage: PayStage }) {
+  const now = stages.findIndex(([s]) => s === stage);
+  return (
+    <div className="page pay">
+      <h1>Paying {shop} {price}</h1>
+      <ol className="stages">
+        {stages.map(([id, text], i) => (
+          <li key={id} aria-current={i === now ? "step" : undefined} className={i < now ? "done" : undefined}>
+            {text}<span>{i < now ? "Done" : i === now ? "Now" : ""}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="lead" role="status">Keep this page open until it finishes.</p>
+    </div>
+  );
+}
+
+const outcomes: [DemoOutcome, string][] = [
+  ["sent", "It works"], ["no-money", "Not enough money"], ["declined", "Customer says no"], ["unknown", "Connection drops"],
+];
+
+function DemoChoices() {
+  const [chosen, setChosen] = useState(() => localStorage.getItem(OUTCOME_KEY) ?? "sent");
+  return (
+    <fieldset className="demo-choices">
+      <legend>Demo only: what should happen?</legend>
+      {outcomes.map(([id, text]) => (
+        <label key={id}><input type="radio" name="outcome" checked={chosen === id}
+          onChange={() => { localStorage.setItem(OUTCOME_KEY, id); setChosen(id); }} /> {text}</label>
+      ))}
+    </fieldset>
+  );
+}

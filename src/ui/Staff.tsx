@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { parseAmount } from "../core/amount";
+import { checkSale, type Check } from "../core/check";
+import type { WatchSlot } from "../core/keys";
+import { encodeRequest, QR_LIFE_MS } from "../core/request";
+import type { Sale } from "../core/sync";
+import { TOKENS, type Symbol } from "../core/tokens";
+import { LIVE } from "../mode";
+import { paymentSource } from "../pay";
+import { demoPay, OFFLINE_KEY } from "../pay/demo";
+import { isKey } from "../pay/relay";
+import { claimSale, closeSale, freeSlots, joinShop, leaveSale, readInvite, syncStaff } from "../shop";
+import { expectedOf, LOW, useStored, type Staff } from "../store";
+import { Confirm, Field, Icon, money, Qr, TopBar, useRepeat } from "./parts";
+
+type Invite = "looking" | "offline" | "empty" | { shop: string; name: string };
+
+export function Join({ code }: { code: string }) {
+  const staff = useStored("ede2:staff");
+  const [invite, setInvite] = useState<Invite>("looking");
+  const whole = isKey(code);
+  // Keeps looking, because the owner's phone may still be sending the details.
+  useRepeat(async () => {
+    if (!whole || typeof invite === "object") return;
+    setInvite(await readInvite(code).then(found => found ?? "empty", () => "offline" as const));
+  }, 2000);
+  if (!whole)
+    return (
+      <><TopBar title="This link is not complete" back="#/" />
+        <div className="page"><p className="lead">Part of the link is missing. Ask the shop owner to send it again, or scan the QR code on their phone.</p></div></>
+    );
+  if (typeof invite === "string")
+    return (
+      <><TopBar title="Join a shop" back="#/" />
+        <div className="page"><p className="lead" role="status">{
+          invite === "looking" ? "Finding the shop…"
+          : invite === "offline" ? "Can't connect right now. Check your internet. This page will keep trying."
+          : "We can't find this shop yet. Ask the owner to open the app on their phone. This page will keep trying."}</p></div></>
+    );
+  const join = async () => {
+    await joinShop(code, invite);
+    // Take the key out of the address bar and browser history.
+    window.history.replaceState(null, "", "#/staff");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  };
+  return (
+    <>
+      <TopBar title={`Join ${invite.shop}`} back="#/" />
+      <div className="page">
+        <p className="lead">{invite.name}, the owner has invited you to confirm customer payments at {invite.shop}.</p>
+        <dl className="sees">
+          <div><dt>You can see</dt><dd>Payments for the sales you make</dd></div>
+          <div><dt>You can't see</dt><dd>The owner's balance or other attendants' sales</dd></div>
+          <div><dt>You can't do</dt><dd>Spend or move any money</dd></div>
+        </dl>
+        {staff && staff.key !== code && <p className="note">This phone is set up for {staff.name} at {staff.shop}. Joining will replace that.</p>}
+        <button className="primary" onClick={join}>Join the shop</button>
+      </div>
+    </>
+  );
+}
+
+export function StaffScreen() {
+  const staff = useStored("ede2:staff");
+  useRepeat(() => syncStaff().catch(() => undefined), 4000);
+  if (!staff)
+    return (
+      <><TopBar title="Attendant" back="#/" />
+        <div className="page">
+          <p className="lead">Ask the shop owner to show their QR code for you, then scan it with this phone's camera. They can also send you a link.</p>
+          {!LIVE && <a className="button secondary" href="#/owner">Trying the demo? Start as the owner</a>}
+        </div></>
+    );
+  const sale = staff.sales.find(s => s.id === staff.current);
+  const slot = sale && staff.slots.find(s => s.index === sale.index);
+  return sale && slot ? <Watching key={sale.id} sale={sale} slot={slot} shop={staff.shop} /> : <NewSale staff={staff} />;
+}
+
+function NewSale({ staff }: { staff: Staff }) {
+  const [text, setText] = useState("");
+  const [symbol, setSymbol] = useState<Symbol>("USDT");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const free = freeSlots(staff);
+
+  const start = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const parsed = parseAmount(text, TOKENS[symbol].decimals);
+    if (!parsed.ok) return setError(parsed.error);
+    setBusy(true);
+    try {
+      if (!(await claimSale(parsed.units, symbol))) setError("Your private addresses are finished. Ask the owner to add more.");
+    } catch {
+      setError("Can't start a sale right now. Check your internet, then try again.");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <>
+      <TopBar title={staff.shop} back="#/" />
+      <form className="page" onSubmit={start} noValidate>
+        {free.length === 0 ? (
+          <p className="lead">You can't start a sale because your private addresses are finished. Ask the owner to add more. They will show here by themselves.</p>
+        ) : (
+          <>
+            <Field label="How much is the customer paying?" error={error}>
+              <input className="amount" inputMode="decimal" autoComplete="off" placeholder="0" autoFocus value={text}
+                aria-invalid={!!error} onChange={e => { setText(e.target.value); setError(undefined); }} />
+            </Field>
+            <fieldset className="choice">
+              <legend>Paid in</legend>
+              {(Object.keys(TOKENS) as Symbol[]).map(s => (
+                <label key={s}><input type="radio" name="token" checked={symbol === s} onChange={() => setSymbol(s)} /><span>{s}</span></label>
+              ))}
+            </fieldset>
+            <button className="primary" type="submit" disabled={busy}>{busy ? "Starting…" : "Show QR code"}</button>
+            {free.length <= LOW && (
+              <p className="note">You can start {free.length} more {free.length === 1 ? "sale" : "sales"}. Ask the owner to add more soon.</p>
+            )}
+          </>
+        )}
+      </form>
+    </>
+  );
+}
+
+function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: string }) {
+  const expected = useMemo(() => expectedOf(sale), [sale]);
+  const [seen, setSeen] = useState<Check>({ kind: "waiting" });
+  // Remembered even if the connection drops before the sale is cancelled.
+  const entered = useRef(0n);
+  const look = async () => {
+    const payments = await paymentSource.payments([slot]).then(([p]) => p ?? null, () => null);
+    const next = checkSale(expected, payments);
+    setSeen(next);
+    if (next.kind === "short") entered.current = next.entered;
+    if (next.kind === "paid" && !sale.closed) {
+      closeSale(sale, true, next.entered);
+      navigator.vibrate?.([80, 60, 160]);
+    }
+  };
+  useRepeat(look, 1500);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [seen.kind]);
+
+  // Money that has entered cannot leave again without the owner, so a later lost
+  // connection does not take back a confirmed sale.
+  const check: Check = sale.closed?.paid && seen.kind !== "paid"
+    ? { kind: "paid", entered: expected.amount, extra: 0n } : seen;
+
+  const finish = () => {
+    closeSale(sale, false, entered.current);
+    leaveSale();
+  };
+
+  // What is still owed, so a customer who paid short is never asked for the full price again.
+  const due = check.kind === "short" ? check.remaining : expected.amount;
+  // The QR code stops working after a while, so an old photo of it cannot be paid by mistake.
+  const [issued, setIssued] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setIssued(Date.now()), QR_LIFE_MS / 3);
+    return () => window.clearInterval(t);
+  }, []);
+  const link = window.location.origin + window.location.pathname
+    + encodeRequest({ address: slot.address, symbol: sale.symbol, due, expires: issued + QR_LIFE_MS, shop });
+
+  const price = money(expected.amount, sale.symbol);
+  const says = {
+    waiting: { icon: null, big: "Has it entered?", small: `Waiting for ${price}. Don't release the goods yet.` },
+    offline: { icon: "offline" as const, big: "Can't check right now", small: "Check your internet. Don't release the goods yet." },
+    "wrong-token": { icon: "stop" as const, big: "Wrong token", small: `This is not real ${sale.symbol} on BNB Chain. Don't release the goods.` },
+    short: check.kind === "short" ? {
+      icon: "short" as const, big: `Only ${money(check.entered, sale.symbol)} entered`,
+      small: `${money(check.remaining, sale.symbol)} remaining. Don't release the goods yet.` } : null,
+    paid: check.kind === "paid" ? {
+      icon: "check" as const, big: "E don enter!",
+      small: check.extra > 0n
+        ? `${money(check.entered, sale.symbol)} entered. That is ${money(check.extra, sale.symbol)} extra. Tell the owner.`
+        : `${price} entered. You can release the goods.` } : null,
+  }[check.kind]!;
+
+  return (
+    <div className="counter">
+      <section className={`sale is-${check.kind}`} aria-label="Payment status">
+        <div className="says" role="status" aria-live="assertive">
+          {says.icon && <Icon name={says.icon} />}
+          <h1 lang={check.kind === "paid" ? "pcm" : undefined}>{says.big}</h1>
+          <p>{says.small}</p>
+        </div>
+        {check.kind !== "paid" && <Qr link={link} label="QR code for the customer to scan">Customer scans this to pay <strong>{money(due, sale.symbol)}</strong></Qr>}
+        {LIVE && check.kind !== "paid" && window.location.hostname === "localhost" &&
+          <a className="quiet" href={link} target="_blank" rel="noreferrer">Testing on this computer? Open the customer's page</a>}
+        <div className="after">
+          {check.kind === "paid"
+            ? <button className="onstate" onClick={finish} autoFocus>New sale</button>
+            : <Confirm label="Cancel sale" yes="Cancel sale" onYes={finish}
+                question={entered.current > 0n
+                  ? `${money(entered.current, sale.symbol)} has already entered. If you cancel, tell the owner to return it.`
+                  : "If the customer has already sent the money, only the owner will see it arrive."} />}
+        </div>
+      </section>
+      {!LIVE && <DemoCustomer sale={sale} slot={slot} check={check} link={link} />}
+    </div>
+  );
+}
+
+/** Demo only: stands in for the customer's phone. */
+function DemoCustomer({ sale, slot, check, link }: { sale: Sale; slot: WatchSlot; check: Check; link: string }) {
+  const [sending, setSending] = useState(false);
+  const [off, setOff] = useState(() => !!localStorage.getItem(OFFLINE_KEY));
+  const amount = BigInt(sale.amount);
+  const token = TOKENS[sale.symbol].address;
+  const half = 5n * 10n ** 17n;
+  const due = check.kind === "short" ? check.remaining : amount;
+  const send = async (value: bigint, contract = token) => {
+    setSending(true);
+    await demoPay(slot.address, contract, value).catch(() => undefined);
+    setSending(false);
+  };
+  return (
+    <aside className="demo" aria-label="Demo customer">
+      <h2>Act as the customer</h2>
+      <p>{sending ? "Pretend payment on its way…" : "Demo only. A real customer pays from their own phone."}</p>
+      {check.kind !== "paid" && <a href={link} target="_blank" rel="noreferrer">Open the customer's page in a new tab</a>}
+      <div className="demo-buttons">
+        <button disabled={sending} onClick={() => send(due)}>Pay {money(due, sale.symbol)}</button>
+        {check.kind !== "short" && <button disabled={sending} onClick={() => send((amount * 4n) / 5n)}>Pay {money((amount * 4n) / 5n, sale.symbol)} (short)</button>}
+        <button disabled={sending} onClick={() => send(due + half)}>Pay {money(due + half, sale.symbol)} (extra)</button>
+        <button disabled={sending} onClick={() => send(amount, "0x" + "ab".repeat(20))}>Send fake {sale.symbol}</button>
+        <button aria-pressed={off} onClick={() => {
+          if (off) localStorage.removeItem(OFFLINE_KEY); else localStorage.setItem(OFFLINE_KEY, "1");
+          setOff(!off);
+        }}>{off ? "Turn internet back on" : "Cut the internet"}</button>
+      </div>
+    </aside>
+  );
+}
+
+

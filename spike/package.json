@@ -1,0 +1,1 @@
+{"name":"e-don-enter-spike","private":true,"type":"module","dependencies":{"@anomaorg/anoma-app-sdk":"^2.0.1","viem":"^2.58.18","zod":"^4.6.7"}}
