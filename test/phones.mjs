@@ -6,10 +6,11 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import { startServer } from "../server/server.mjs";
 
+/** Set SITE=https://... to use a site that is already online instead. */
 export async function phones(shots) {
-  const server = await startServer({ perMinute: 5000 });
+  const server = process.env.SITE ? null : await startServer({ perMinute: 5000 });
   const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP shop.test 127.0.0.1"] });
-  const origin = `http://shop.test:${server.port}/`, base = `${origin}demo/`;
+  const origin = process.env.SITE ? new URL(process.env.SITE).href : `http://shop.test:${server.port}/`, base = `${origin}demo/`;
   const problems = [], outside = new Set();
   return {
     base, server,
@@ -45,7 +46,7 @@ export async function phones(shots) {
       assert.deepEqual(problems, []);
       console.log("PASS no outside service contacted and no browser errors");
     },
-    async stop() { await browser.close(); await server.close(); },
+    async stop() { await browser.close(); await server?.close(); },
   };
 }
 

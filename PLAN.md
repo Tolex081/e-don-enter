@@ -47,11 +47,12 @@ Each phase ends with something to try. The next one starts after you approve it.
 - [ ] Full sale on BNB Chain with small real money
 - [ ] Try it with one real shop or P2P desk
 - [x] Rework the server to run on Vercel with a Turso database
-- [ ] Security check, then put the site online
+- [x] Put the site online: https://e-don-enter.vercel.app (Vercel and Turso, both free plans, Ireland)
+- [ ] Security check
 
 ### Phase 5: Submit (12-14 Jan)
 - [x] README
-- [ ] Public code link
+- [x] Public code link: https://github.com/Tolex081/e-don-enter
 - [ ] Video pitch
 - [ ] X post
 - [ ] HackQuest submission, with 15 Jan left spare
@@ -121,6 +122,7 @@ right token contract on the right chain. Add up all payments to the sale's addre
 phones on the same Wi-Fi. `npm test` checks the rules, keys and relay. `npm run build`, then
 `node test/walkthrough.mjs` (shop) and `node test/walkthrough-pay.mjs` (customer) use separate phones in Chrome.
 `node test/walkthrough-live.mjs` opens the real-money screens against the real BNB Chain and AnomaPay. It pays nothing.
+Put `SITE=https://e-don-enter.vercel.app` in front of the last two to test the live site instead.
 
 ## Test results, 31 December 2026
 

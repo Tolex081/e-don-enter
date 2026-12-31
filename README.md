@@ -4,6 +4,8 @@
 
 *Your staff can confirm the payment without seeing your money.*
 
+**Try it:** [with pretend money](https://e-don-enter.vercel.app/demo/) or [for real](https://e-don-enter.vercel.app).
+
 "E don enter" is Nigerian Pidgin for "it has entered". It is what a shop wants to hear before it releases the goods.
 
 In many shops the owner's phone gets the payment alert, but an attendant serves the customer. So the attendant calls

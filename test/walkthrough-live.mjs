@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startServer } from "../server/server.mjs";
 const shots = process.argv[2], ok = t => console.log("PASS", t);
-const server = await startServer({ perMinute: 5000 });
-const base = server.url; // 127.0.0.1 counts as secure, like https.
+// Set SITE=https://... to use a site that is already online instead.
+const server = process.env.SITE ? null : await startServer({ perMinute: 5000 });
+const base = server?.url ?? new URL(process.env.SITE).href; // 127.0.0.1 counts as secure, like https.
 const browser = await chromium.launch({ channel: "chrome" });
 const problems = [];
 const phone = async () => {
@@ -93,4 +94,4 @@ try {
   await lost.getByRole("heading", { name: "Ade Phones" }).waitFor(); await lost.getByText("1.25").waitFor(); await shot(lost, "36-restored");
   ok("a new phone brings back the shop, attendant and sale from the 12 words");
   assert.deepEqual(problems, []); ok("no browser errors");
-} finally { await browser.close(); await server.close(); }
+} finally { await browser.close(); await server?.close(); }
