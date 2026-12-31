@@ -54,7 +54,7 @@ try {
   await cust.goto(`${base}#/pay/${address}/USDT/1250000000000000000/${Date.now() + 9e5}/Ade%20Phones`);
   const link = await cust.getByRole("link", { name: /with AnomaPay/ }).getAttribute("href");
   await fits(cust); await shot(cust, "34-pay");
-  await cust.goto(link); await cust.getByText("Pay the requested amount").waitFor({ timeout: 25_000 });
+  await cust.goto(link, { waitUntil: "domcontentloaded", timeout: 45_000 }); await cust.getByText("Pay the requested amount").waitFor({ timeout: 25_000 });
   const text = await cust.locator("body").innerText(); assert.match(text, /BNB Chain/); assert.match(text, /USDT/);
   await cust.waitForTimeout(1500); await shot(cust, "35-anomapay");
   ok(`AnomaPay's real app opens the request for sale ${index}: ${text.replace(/\s+/g, " ").slice(0, 110)}`);
@@ -65,8 +65,16 @@ try {
     const seen = JSON.parse(localStorage.getItem("ede-live:seen") ?? "{}");
     localStorage.setItem("ede-live:seen", JSON.stringify({ ...seen, [name]: { upTo: seen[name]?.upTo ?? 0, payments: [paid] } }));
   }, [name, paid]);
-  await put(staff, address); await staff.getByText("E don enter!").waitFor({ timeout: 9000 }); await shot(staff, "37-green");
-  await put(owner, "owner:" + address); await owner.getByText("Ready to collect").waitFor({ timeout: 9000 });
+  // A check already under way can write over what we typed, so type it again until the screen shows it.
+  const until = async (p, name, text) => {
+    for (let i = 0; i < 8; i++) {
+      await put(p, name);
+      if (await p.getByText(text).waitFor({ timeout: 4000 }).then(() => true, () => false)) return;
+    }
+    throw new Error(`"${text}" never showed. The screen says: ${(await p.locator("main").innerText()).slice(0, 200)}`);
+  };
+  await until(staff, address, "E don enter!"); await staff.waitForTimeout(900); await shot(staff, "37-green");
+  await until(owner, "owner:" + address, "Ready to collect");
   await press(owner, "Collect 1.25\u00a0USDT");
   const claim = await owner.getByRole("link", { name: "Open AnomaPay" }).getAttribute("href");
   assert.match(claim, /^https:\/\/anomapay\.app\/personal\/claim\/[1-9A-HJ-NP-Za-km-z]{40,46}$/);

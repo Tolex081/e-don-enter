@@ -49,9 +49,9 @@ export function Join({ code }: { code: string }) {
       <div className="page">
         <p className="lead">{invite.name}, the owner has invited you to confirm customer payments at {invite.shop}.</p>
         <dl className="sees">
-          <div><dt>You can see</dt><dd>Payments for the sales you make</dd></div>
-          <div><dt>You can't see</dt><dd>The owner's balance or other attendants' sales</dd></div>
-          <div><dt>You can't do</dt><dd>Spend or move any money</dd></div>
+          <div><Icon name="eye" /><dt>You can see</dt><dd>Payments for the sales you make</dd></div>
+          <div className="no"><Icon name="hidden" /><dt>You can't see</dt><dd>The owner's balance or other attendants' sales</dd></div>
+          <div className="no"><Icon name="stop" /><dt>You can't do</dt><dd>Spend or move any money</dd></div>
         </dl>
         {staff && staff.key !== code && <p className="note">This phone is set up for {staff.name} at {staff.shop}. Joining will replace that.</p>}
         <button className="primary" onClick={join}>Join the shop</button>

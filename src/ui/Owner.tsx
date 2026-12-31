@@ -10,7 +10,7 @@ import { demoGatherFee } from "../pay/demo";
 import { addAttendant, createShop, syncOwner, topUp } from "../shop";
 import { BATCH, expectedOf, indexesOf, load, LOW, save, unusedCount, useStored, type Attendant, type Owner } from "../store";
 import { Collect, type Loose } from "./Collect";
-import { Field, money, Qr, TopBar, useRepeat } from "./parts";
+import { Badge, Field, money, Qr, TopBar, useRepeat } from "./parts";
 import { Restore, SaveWords } from "./Words";
 
 const symbols = Object.keys(TOKENS) as Symbol[];
@@ -52,17 +52,17 @@ function Setup() {
 }
 
 type Payments = Map<number, Payment[]>;
-type Row = { index: number; who: string; at: number; sale?: Sale; payments?: Payment[] };
+type Row = { index: number; who: string; n: number; at: number; sale?: Sale; payments?: Payment[] };
 
 /** Every sale, plus any money that entered at an address with no sale recorded for it. */
 function rowsOf(owner: Owner, payments?: Payments): Row[] {
-  return owner.attendants.flatMap(a => {
+  return owner.attendants.flatMap((a, n) => {
     const known = new Map(a.sales.map(s => [s.index, s]));
     return indexesOf(a).flatMap((index): Row[] => {
       const sale = known.get(index);
       const got = payments?.get(index);
-      if (sale) return [{ index, who: a.name, at: sale.createdAt, sale, payments: got }];
-      return got?.some(p => symbols.some(s => isToken(p, s))) ? [{ index, who: a.name, at: got[0]!.at, payments: got }] : [];
+      if (sale) return [{ index, who: a.name, n, at: sale.createdAt, sale, payments: got }];
+      return got?.some(p => symbols.some(s => isToken(p, s))) ? [{ index, who: a.name, n, at: got[0]!.at, payments: got }] : [];
     });
   }).sort((x, y) => y.at - x.at);
 }
@@ -96,15 +96,16 @@ function Shop({ owner }: { owner: Owner }) {
 
   return (
     <>
-      <TopBar title={owner.shop} back="#/" />
-      <div className="page">
-        <section aria-labelledby="total">
+      <TopBar title={owner.shop} back="#/">
+        <section className="entered" aria-labelledby="total">
           <h2 id="total">Money entered</h2>
           <p className="total">{money(totals.USDT, "USDT")}</p>
           {totals.USDC > 0n && <p className="total">{money(totals.USDC, "USDC")}</p>}
-          <p className="muted">Only you can see this total.</p>
+          <p>Only you can see this total.</p>
           {stale && <p className="note" role="status">Can't check right now. This list may be out of date.</p>}
         </section>
+      </TopBar>
+      <div className="page">
         {LIVE ? <Collect master={owner.master} loose={looseOf(owner, payments)} /> : <Gather payments={payments} stale={stale} />}
         <section aria-labelledby="sales">
           <h2 id="sales">Sales</h2>
@@ -114,7 +115,7 @@ function Shop({ owner }: { owner: Owner }) {
         </section>
         <section aria-labelledby="staff">
           <h2 id="staff">Attendants</h2>
-          <ul className="list">{owner.attendants.map(a => <AttendantRow key={a.id} a={a} left={unusedCount(a, i => !!payments?.get(i)?.length)} />)}</ul>
+          <ul className="list">{owner.attendants.map((a, n) => <AttendantRow key={a.id} a={a} n={n} left={unusedCount(a, i => !!payments?.get(i)?.length)} />)}</ul>
           <AddAttendant />
         </section>
       </div>
@@ -190,6 +191,7 @@ function SaleRow({ row }: { row: Row }) {
       .filter(([, n]) => n > 0n).map(([s, n]) => money(n, s)).join(" and ");
   return (
     <li className="sale-row">
+      <Badge name={row.who} n={row.n} />
       <span className="what"><strong>{title}</strong>
         <span className="muted">{row.who}, {new Date(row.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span>
       <span className={`tag ${d.tone}`}>{d.text}</span>
@@ -197,7 +199,7 @@ function SaleRow({ row }: { row: Row }) {
   );
 }
 
-function AttendantRow({ a, left }: { a: Attendant; left: number }) {
+function AttendantRow({ a, n, left }: { a: Attendant; n: number; left: number }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<boolean>();
   const link = `${window.location.origin}${window.location.pathname}#/join/${a.key}`;
@@ -207,11 +209,11 @@ function AttendantRow({ a, left }: { a: Attendant; left: number }) {
   };
   return (
     <li className="attendant">
-      <div className="what"><strong>{a.name}</strong>
+      <div className="who"><Badge name={a.name} n={n} /><div className="what"><strong>{a.name}</strong>
         <span className={left <= LOW ? "tag warn" : "muted"}>
           {left === 0 ? `No addresses left. ${a.name} can't start a sale until you add more.`
             : left <= LOW ? `Only ${left} ${left === 1 ? "address" : "addresses"} left. Add more soon.`
-            : `${left} addresses left`}</span></div>
+            : `${left} addresses left`}</span></div></div>
       <div className="row">
         <button className="secondary" aria-expanded={open} onClick={() => { setOpen(!open); setCopied(undefined); }}>{open ? "Hide QR code" : `Invite ${a.name}`}</button>
         <button className="secondary" onClick={() => topUp(a.id)}>Add {BATCH} addresses</button>

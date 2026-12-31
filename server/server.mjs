@@ -8,7 +8,7 @@ import { createApi, MAX_BODY } from "./core.mjs";
 import { openDb } from "./db.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".woff2": "font/woff2" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json", ".wasm": "application/wasm", ".woff2": "font/woff2" };
 // One list of safety rules for both this server and Vercel.
 const safety = Object.fromEntries(JSON.parse(readFileSync(join(here, "../vercel.json"), "utf8")).headers[0].headers.map(h => [h.key, h.value]));
 

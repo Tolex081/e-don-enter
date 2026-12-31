@@ -5,7 +5,7 @@ import { payLink } from "../pay/anomapay";
 import { demoSender, OUTCOME_KEY, type DemoOutcome } from "../pay/demo";
 import type { PayResult, PayStage } from "../pay/source";
 import { load, save } from "../store";
-import { Confirm, money } from "./parts";
+import { Confirm, Icon, money, TopBar } from "./parts";
 
 export function PayScreen({ hash }: { hash: string }) {
   const request = useMemo(() => decodeRequest(hash), [hash]);
@@ -14,7 +14,7 @@ export function PayScreen({ hash }: { hash: string }) {
 }
 
 const Stop = ({ title, text }: { title: string; text: string }) => (
-  <div className="page pay"><h1>{title}</h1><p className="lead">{text}</p></div>
+  <><TopBar title={title} /><div className="page"><p className="lead">{text}</p></div></>
 );
 
 type Step = { at: "review" } | { at: "working"; stage: PayStage } | { at: "done"; result: PayResult };
@@ -39,21 +39,18 @@ function Pay({ request }: { request: PayRequest }) {
     return <Stop title={`${price} sent`} text="Now wait for the attendant's screen to turn green. That screen is the proof of payment, not this one." />;
   if (step.at === "done" && step.result === "unknown")
     return (
-      <div className="page pay">
-        <h1>Don't pay again yet</h1>
+      <><TopBar title="Don't pay again yet" />
+      <div className="page">
         <p className="lead" role="alert">The connection was lost, so we don't know if your {price} was sent. Ask the attendant if it has entered.</p>
         <PayAgain price={price} onYes={pay} />
-      </div>
+      </div></>
     );
   if (late) return <Stop title="This QR code is too old" text="No money left your account. Ask the attendant to show the QR code again, then scan it." />;
 
   const failed = step.at === "done" ? step.result : undefined;
   return (
-    <div className="page pay">
-      <div>
-        <h1>Pay {request.shop}</h1>
-        <p className="total">{price}</p>
-      </div>
+    <><TopBar title={`Pay ${request.shop}`}><p className="total">{price}</p></TopBar>
+    <div className="page">
       {failed && (
         <p className="note" role="alert">{failed === "declined"
           ? "You didn't approve the payment. No money left your account."
@@ -62,9 +59,9 @@ function Pay({ request }: { request: PayRequest }) {
       <section aria-labelledby="sees">
         <h2 id="sees">Who can see this payment?</h2>
         <dl className="sees">
-          <div><dt>{request.shop}</dt><dd>That this sale was paid, how much and when. The payment doesn't show them your wallet or balance.</dd></div>
-          <div><dt>The public</dt><dd>Not who you paid or how much. But adding money to AnomaPay from a wallet is public.</dd></div>
-          <div><dt>AnomaPay</dt><dd>Its services briefly see who paid, who was paid and how much, so they can process it.</dd></div>
+          <div><Icon name="eye" /><dt>{request.shop}</dt><dd>That this sale was paid, how much and when. The payment doesn't show them your wallet or balance.</dd></div>
+          <div className="no"><Icon name="hidden" /><dt>The public</dt><dd>Not who you paid or how much. But adding money to AnomaPay from a wallet is public.</dd></div>
+          <div><Icon name="eye" /><dt>AnomaPay</dt><dd>Its services briefly see who paid, who was paid and how much, so they can process it.</dd></div>
         </dl>
       </section>
       {LIVE ? <PayWithAnomaPay request={request} price={price} before={before} onLate={() => setLate(true)} /> : before ? (
@@ -74,7 +71,7 @@ function Pay({ request }: { request: PayRequest }) {
         </>
       ) : <button className="primary" onClick={pay}>{failed ? "Try again" : `Pay ${price} privately`}</button>}
       {!LIVE && <DemoChoices />}
-    </div>
+    </div></>
   );
 }
 
@@ -106,8 +103,8 @@ const stages: [PayStage, string][] = [
 function Working({ price, shop, stage }: { price: string; shop: string; stage: PayStage }) {
   const now = stages.findIndex(([s]) => s === stage);
   return (
-    <div className="page pay">
-      <h1>Paying {shop} {price}</h1>
+    <><TopBar title={`Paying ${shop}`}><p className="total">{price}</p></TopBar>
+    <div className="page">
       <ol className="stages">
         {stages.map(([id, text], i) => (
           <li key={id} aria-current={i === now ? "step" : undefined} className={i < now ? "done" : undefined}>
@@ -116,7 +113,7 @@ function Working({ price, shop, stage }: { price: string; shop: string; stage: P
         ))}
       </ol>
       <p className="lead" role="status">Keep this page open until it finishes.</p>
-    </div>
+    </div></>
   );
 }
 

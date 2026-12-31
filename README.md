@@ -1,3 +1,5 @@
+<img src="public/icon.svg" width="88" alt="">
+
 # E Don Enter
 
 *Your staff can confirm the payment without seeing your money.*

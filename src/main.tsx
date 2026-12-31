@@ -1,10 +1,12 @@
 import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/ojuju";
 import { initSdk } from "@anomaorg/anoma-app-sdk";
 import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { flush } from "./shop";
 import { LIVE } from "./mode";
 import { clearOldDemo, clearPhone, useStored } from "./store";
+import { Canopy, Logo } from "./ui/Logo";
 import { OwnerScreen } from "./ui/Owner";
 import { Confirm, useRepeat } from "./ui/parts";
 import { PayScreen } from "./ui/Pay";
@@ -20,19 +22,21 @@ function Home() {
   const owner = useStored("ede2:owner");
   const staff = useStored("ede2:staff");
   return (
+    <><Canopy />
     <div className="page home">
+      <Logo enter />
       <h1 lang="pcm">E Don Enter</h1>
       <p className="lead">Your staff can confirm the payment without seeing your money.</p>
       <div className="stack">
         <a className="button primary" href="#/owner">{owner ? `Open ${owner.shop} as the owner` : "I own the shop"}</a>
-        <a className="button secondary" href="#/staff">{staff ? `Take a payment as ${staff.name}` : "I'm an attendant"}</a>
+        <a className="button staff" href="#/staff">{staff ? `Take a payment as ${staff.name}` : "I'm an attendant"}</a>
       </div>
       <a className="quiet" href={LIVE ? "/demo/" : "/"}>{LIVE ? "Try it with pretend money first" : "Use real money"}</a>
       {(owner || staff) && (LIVE
         ? <Confirm label="Remove this shop from this phone" yes="Remove it" onYes={clearPhone}
             question={owner ? "You will need your 12 words to get the shop and its money back." : "You will need a new invitation from the owner to take payments again."} />
         : <Confirm label="Clear demo data" yes="Clear it" question="This removes the demo shop, attendants and sales from this phone." onYes={clearPhone} />)}
-    </div>
+    </div></>
   );
 }
 
@@ -48,7 +52,7 @@ function App() {
   return (
     <>
       <p className="demo-strip">{LIVE ? "Real money. This app is new, so use small amounts." : "Demo. Pretend money only."}</p>
-      <main>
+      <main data-person={route === "owner" ? "owner" : route === "staff" || route === "join" ? "staff" : route === "pay" ? "customer" : undefined}>
         {unsafe && <div className="page"><h1>This address isn't secure</h1><p className="lead">Real money needs an address that starts with https. You can still try the app with pretend money.</p>
           <a className="button primary" href="/demo/">Open the demo</a></div>}
         {!unsafe && ready === "loading" && <div className="page"><p className="lead" role="status">Opening…</p></div>}
