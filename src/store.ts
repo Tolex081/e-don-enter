@@ -4,6 +4,7 @@ import type { Msg, Sale } from "./core/sync";
 import type { Pricing } from "./core/price";
 import { BNB_CHAIN, TOKENS, type Symbol } from "./core/tokens";
 import { LIVE } from "./mode";
+import type { Voice } from "./voice";
 
 /** `key` opens the private mailbox this attendant shares with the owner. */
 export type Attendant = { id: string; name: string; from: number[]; key: string; sales: Sale[]; stopped?: boolean };
@@ -24,12 +25,12 @@ export type Waiting = { id: string; key: string; msg: Msg };
 type Shape = {
   "ede2:owner": Owner | null; "ede2:staff": Staff | null;
   "ede2:gathered": Gathered; "ede2:sent": Sent[]; "ede2:outbox": Waiting[];
-  "ede2:seen": Record<string, Seen>;
+  "ede2:seen": Record<string, Seen>; "ede2:voice": Voice;
 };
 type Key = keyof Shape;
 const empty: Shape = {
   "ede2:owner": null, "ede2:staff": null,
-  "ede2:gathered": { ids: [], balance: { USDT: "0", USDC: "0" } }, "ede2:sent": [], "ede2:outbox": [], "ede2:seen": {},
+  "ede2:gathered": { ids: [], balance: { USDT: "0", USDC: "0" } }, "ede2:sent": [], "ede2:outbox": [], "ede2:seen": {}, "ede2:voice": "pcm",
 };
 // Real and pretend shops must never mix, so each has its own place in the browser.
 const PREFIX = LIVE ? "ede-live:" : "ede2:";

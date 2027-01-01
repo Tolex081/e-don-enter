@@ -11,8 +11,12 @@ import { paymentSource } from "../pay";
 import { demoPay, OFFLINE_KEY } from "../pay/demo";
 import { isKey } from "../pay/relay";
 import { claimSale, closeSale, freeSlots, joinShop, leaveSale, readInvite, syncStaff } from "../shop";
-import { expectedOf, LOW, useStored, type Staff } from "../store";
+import { expectedOf, LOW, save, useStored, type Staff } from "../store";
+import { announce, getReady, SAYINGS } from "../voice";
+import { dayOf } from "./Day";
 import { Confirm, Field, Icon, money, Qr, TopBar, useRepeat } from "./parts";
+import { Progress } from "./Progress";
+import { Receipt } from "./Receipt";
 
 type Invite = "looking" | "offline" | "empty" | "stopped" | { shop: string; name: string };
 
@@ -69,6 +73,10 @@ export function Join({ code }: { code: string }) {
 export function StaffScreen() {
   const staff = useStored("ede2:staff");
   useRepeat(() => syncStaff().catch(() => undefined), 4000);
+  useEffect(() => {
+    window.addEventListener("pointerdown", getReady);
+    return () => window.removeEventListener("pointerdown", getReady);
+  }, []);
   if (!staff)
     return (
       <><TopBar title="Attendant" back="#/" />
@@ -96,6 +104,8 @@ function NewSale({ staff }: { staff: Staff }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const free = freeSlots(staff);
+  const voice = useStored("ede2:voice");
+  const done = staff.sales.filter(s => s.closed?.paid && dayOf(s.createdAt) === dayOf(Date.now()));
   const { pricing } = staff;
   const [inToken, setInToken] = useState(false);
   const [today, setToday] = useState<Rates>();
@@ -161,7 +171,7 @@ function NewSale({ staff }: { staff: Staff }) {
             )}
             <fieldset className="choice">
               <legend>Paid in</legend>
-              {(Object.keys(TOKENS) as Symbol[]).map(s => (
+              {symbols.map(s => (
                 <label key={s}><input type="radio" name="token" checked={symbol === s} onChange={() => setSymbol(s)} /><span>{s}</span></label>
               ))}
             </fieldset>
@@ -171,26 +181,43 @@ function NewSale({ staff }: { staff: Staff }) {
             )}
           </>
         )}
+        {done.length > 0 && (
+          <section aria-labelledby="mine">
+            <h2 id="mine">Your sales today</h2>
+            <dl className="sums">{symbols.map(s => [s, done.filter(x => x.symbol === s)] as const).filter(([, list]) => list.length > 0).map(([s, list]) => (
+              <div key={s}><dt>{list.length} paid</dt><dd>{money(list.reduce((sum, x) => sum + BigInt(x.amount), 0n), s)}</dd></div>))}</dl>
+          </section>
+        )}
+        <fieldset className="choice three">
+          <legend>When money enters, this phone says</legend>
+          {SAYINGS.map(([id, words]) => (
+            <label key={id}><input type="radio" name="voice" checked={voice === id} onChange={() => { save("ede2:voice", id); announce(id); }} /><span>{words}</span></label>
+          ))}
+        </fieldset>
       </form>
     </>
   );
 }
 
+const symbols = Object.keys(TOKENS) as Symbol[];
 const showRate = (code: string, rate: string) => showPrice({ code, amount: (parseRate(rate)! / 10_000n).toString() });
 
 function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: string }) {
   const expected = useMemo(() => expectedOf(sale), [sale]);
   const [seen, setSeen] = useState<Check>({ kind: "waiting" });
+  const [checked, setChecked] = useState<number>();
   // Remembered even if the connection drops before the sale is cancelled.
   const entered = useRef(0n);
   const look = async () => {
     const payments = await paymentSource.payments([slot]).then(([p]) => p ?? null, () => null);
     const next = checkSale(expected, payments);
     setSeen(next);
+    if (payments) setChecked(Date.now());
     if (next.kind === "short") entered.current = next.entered;
     if (next.kind === "paid" && !sale.closed) {
       closeSale(sale, true, next.entered);
       navigator.vibrate?.([80, 60, 160]);
+      announce();
     }
   };
   useRepeat(look, 1500);
@@ -243,9 +270,10 @@ function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: str
         {check.kind !== "paid" && <Qr link={link} label="QR code for the customer to scan">Customer scans this to pay <strong>{money(due, sale.symbol)}</strong></Qr>}
         {LIVE && check.kind !== "paid" && window.location.hostname === "localhost" &&
           <a className="quiet" href={link} target="_blank" rel="noreferrer">Testing on this computer? Open the customer's page</a>}
+        {check.kind === "waiting" && <Progress address={slot.address} since={sale.createdAt} {...(checked && { checked })} />}
         <div className="after">
           {check.kind === "paid"
-            ? <button className="onstate" onClick={finish} autoFocus>New sale</button>
+            ? <><button className="onstate" onClick={finish} autoFocus>New sale</button><Receipt sale={sale} shop={shop} extra={check.extra} /></>
             : <Confirm label="Cancel sale" yes="Cancel sale" onYes={finish}
                 question={entered.current > 0n
                   ? `${money(entered.current, sale.symbol)} has already entered. If you cancel, tell the owner to return it.`

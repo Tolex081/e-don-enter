@@ -75,6 +75,8 @@ input::placeholder { color: #666b8c; }
 select { font: inherit; color: inherit; width: 100%; min-height: 3.25rem; padding: 0.5rem 0.9rem; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
 .prices { display: grid; gap: 0.9rem; }
 .choice { border: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+.choice.three { grid-template-columns: repeat(3, 1fr); }
+.choice.three span { padding: 0.25rem; text-align: center; line-height: 1.25; }
 .choice legend { font-weight: 650; padding: 0 0 0.4rem; }
 .choice label { position: relative; }
 .choice input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -152,7 +154,12 @@ select { font: inherit; color: inherit; width: 100%; min-height: 3.25rem; paddin
 .qr { display: grid; justify-items: center; gap: 0.6rem; }
 .qr > div { width: min(17.5rem, 74vw); aspect-ratio: 1; background: #fff; border-radius: 14px; overflow: hidden; }
 .qr svg { display: block; width: 100%; height: 100%; }
-.after { width: 100%; max-width: 22rem; display: grid; }
+.after { width: 100%; max-width: 22rem; display: grid; gap: 0.5rem; }
+.progress { width: 100%; max-width: 22rem; text-align: left; display: grid; gap: 0.6rem; }
+.progress li { padding: 0.55rem 0; }
+.progress .muted { font-size: 0.9375rem; }
+.receipt { display: grid; gap: 0.75rem; }
+.receipt img { width: 100%; height: auto; border-radius: 14px; }
 .onstate { background: #fff; color: var(--good); }
 .onstate:hover { background: var(--good-soft); }
 .confirm { display: grid; gap: 0.75rem; background: #fff; color: var(--ink); padding: 1rem; border-radius: 14px; border: 1px solid var(--line); }
@@ -175,6 +182,7 @@ select { font: inherit; color: inherit; width: 100%; min-height: 3.25rem; paddin
 .gather { display: grid; gap: 0.6rem; }
 .sums div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; }
 .sums dd { margin: 0; font-weight: 650; text-align: right; }
+.sums .all { border-top: 1px solid var(--line); margin-top: 0.35rem; padding-top: 0.6rem; font-weight: 700; }
 
 .words { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 1.25rem 1rem 1.25rem 2.75rem; font-size: 1.1875rem; font-weight: 650; background: var(--soft); border-radius: 14px; }
 .collect { display: grid; gap: 0.6rem; }

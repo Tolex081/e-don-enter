@@ -41,6 +41,7 @@ try {
   await staff.getByText("10.80 USDT (₦15,000) entered").waitFor();
   await shot(staff, "55-naira-paid");
   await owner.getByText("10.80 USDT (₦15,000)").waitFor();
+  await owner.getByText("1 sale priced in Nigerian naira").waitFor();
   await press(staff, "New sale");
   await press(staff, "Type it in USDT instead");
   await shop.start("25");

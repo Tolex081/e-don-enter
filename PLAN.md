@@ -48,7 +48,17 @@ Each phase ends with something to try. The next one starts after you approve it.
 - [ ] Try it with one real shop or P2P desk
 - [x] Rework the server to run on Vercel with a Turso database
 - [x] Put the site online: https://e-don-enter.vercel.app (Vercel and Turso, both free plans, Ireland)
+- [x] Fix: the online copy of the chain could get stuck after a quiet spell (found and fixed 1 January)
 - [ ] Security check
+
+### Added on 1 January
+- [x] Compare an ordinary wallet with E Don Enter
+- [x] Prices in naira and other currencies (paid in USDT or USDC)
+- [x] Stop an attendant, or make a new link
+- [x] Receipt
+- [x] Spoken "E don enter!" (the phone's own voice; no recordings yet)
+- [x] Close of day
+- [x] Live progress while waiting
 
 ### Phase 5: Submit (12-14 Jan)
 - [x] README

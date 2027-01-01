@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { decodeRequest, type PayRequest } from "../core/request";
 import { LIVE } from "../mode";
 import { payLink } from "../pay/anomapay";
 import { demoSender, OUTCOME_KEY, type DemoOutcome } from "../pay/demo";
+import { tell } from "../pay/hints";
 import type { PayResult, PayStage } from "../pay/source";
 import { showPrice } from "../core/price";
 import { load, save } from "../store";
@@ -25,9 +26,11 @@ function Pay({ request }: { request: PayRequest }) {
   const [late, setLate] = useState(() => Date.now() > request.expires);
   const [before] = useState(() => load("ede2:sent").some(s => s.address === request.address && s.due === request.due.toString()));
   const price = money(request.due, request.symbol);
+  useEffect(() => { if (!late) tell(request.address, "opened"); }, [late, request.address]);
 
   const pay = async () => {
     if (Date.now() > request.expires) return setLate(true);
+    tell(request.address, "paying");
     setStep({ at: "working", stage: "approve" });
     const result = await demoSender.pay(request, stage => setStep({ at: "working", stage })).catch((): PayResult => "unknown");
     if (result === "sent" || result === "unknown")
@@ -61,7 +64,7 @@ function Pay({ request }: { request: PayRequest }) {
       <section aria-labelledby="sees">
         <h2 id="sees">Who can see this payment?</h2>
         <dl className="sees">
-          <div><Icon name="eye" /><dt>{request.shop}</dt><dd>That this sale was paid, how much and when. The payment doesn't show them your wallet or balance.</dd></div>
+          <div><Icon name="eye" /><dt>{request.shop}</dt><dd>That this sale was paid, how much and when. They also see that you opened this page. They don't see your wallet or balance.</dd></div>
           <div className="no"><Icon name="hidden" /><dt>The public</dt><dd>Not who you paid or how much. But adding money to AnomaPay from a wallet is public.</dd></div>
           <div><Icon name="eye" /><dt>AnomaPay</dt><dd>Its services briefly see who paid, who was paid and how much, so they can process it.</dd></div>
         </dl>
@@ -81,6 +84,7 @@ function Pay({ request }: { request: PayRequest }) {
 function PayWithAnomaPay({ request, price, before, onLate }: { request: PayRequest; price: string; before: boolean; onLate: () => void }) {
   const leave = (e: React.MouseEvent) => {
     if (Date.now() > request.expires) { e.preventDefault(); return onLate(); }
+    tell(request.address, "paying");
     save("ede2:sent", [...load("ede2:sent"), { address: request.address, due: request.due.toString() }]);
   };
   return (

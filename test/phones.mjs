@@ -9,7 +9,7 @@ import { startServer } from "../server/server.mjs";
 /** Set SITE=https://... to use a site that is already online instead. */
 export async function phones(shots) {
   const server = process.env.SITE ? null : await startServer({ perMinute: 5000, getRates: async () => ({ at: Date.now(), rates: { NGN: 1388.94, GHS: 15.33 } }) });
-  const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP shop.test 127.0.0.1"] });
+  const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP shop.test 127.0.0.1", "--disable-audio-output"] });
   const origin = process.env.SITE ? new URL(process.env.SITE).href : `http://shop.test:${server.port}/`, base = `${origin}demo/`;
   const problems = [], outside = new Set();
   return {

@@ -11,6 +11,7 @@ import { addAttendant, createShop, stopAttendant, syncOwner, topUp } from "../sh
 import { BATCH, expectedOf, indexesOf, load, LOW, save, unusedCount, useStored, type Attendant, type Owner } from "../store";
 import { showPrice } from "../core/price";
 import { Collect, type Loose } from "./Collect";
+import { Day, type Taken } from "./Day";
 import { Badge, Confirm, Field, money, Qr, TopBar, useRepeat } from "./parts";
 import { Prices } from "./Prices";
 import { Restore, SaveWords } from "./Words";
@@ -115,6 +116,7 @@ function Shop({ owner }: { owner: Owner }) {
             ? <p className="muted">No sales yet. Invite an attendant below, and each sale they start will show here.</p>
             : <ul className="list">{rows.map(r => <SaleRow key={r.index} row={r} />)}</ul>}
         </section>
+        {rows.length > 0 && payments && <Day taken={rows.map(takenOf)} />}
         <section aria-labelledby="staff">
           <h2 id="staff">Attendants</h2>
           <ul className="list">{owner.attendants.map((a, n) => <AttendantRow key={a.id} a={a} n={n} left={unusedCount(a, i => !!payments?.get(i)?.length)} />)}</ul>
@@ -187,16 +189,26 @@ function describe({ sale, payments }: Row): Said {
   return { tone: "plain", text: sale.closed ? "Cancelled" : "Waiting" };
 }
 
+const sumOf = (row: Row, s: Symbol) => (row.payments ?? []).filter(p => isToken(p, s)).reduce((sum, p) => sum + p.amount, 0n);
+
+function takenOf(row: Row): Taken {
+  const { tone } = describe(row);
+  return {
+    who: row.who, n: row.n, at: row.at, paid: tone === "good", look: tone === "warn" || tone === "bad",
+    sums: { USDT: sumOf(row, "USDT"), USDC: sumOf(row, "USDC") }, ...(row.sale?.price && { price: row.sale.price }),
+  };
+}
+
 function SaleRow({ row }: { row: Row }) {
   const d = describe(row);
   const title = row.sale ? money(BigInt(row.sale.amount), row.sale.symbol)
-    : symbols.map(s => [s, (row.payments ?? []).filter(p => isToken(p, s)).reduce((sum, p) => sum + p.amount, 0n)] as const)
+    : symbols.map(s => [s, sumOf(row, s)] as const)
       .filter(([, n]) => n > 0n).map(([s, n]) => money(n, s)).join(" and ");
   return (
     <li className="sale-row">
       <Badge name={row.who} n={row.n} />
       <span className="what"><strong>{title}{row.sale?.price && ` (${showPrice(row.sale.price)})`}</strong>
-        <span className="muted">{row.who}, {new Date(row.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span>
+        <span className="muted">{row.who}, {new Date(row.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, sale {row.index}</span></span>
       <span className={`tag ${d.tone}`}>{d.text}</span>
     </li>
   );
