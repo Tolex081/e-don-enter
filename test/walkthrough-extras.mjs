@@ -60,6 +60,33 @@ try {
   await press(owner, "Save prices");
   await staff.getByLabel("How much is the customer paying?", { exact: true }).waitFor();
   ok("owner's own rate and switching the currency off both reach the attendant");
+
+  await owner.getByLabel("Add another attendant").fill("Bola");
+  await press(owner, "Add");
+  await press(owner, "Hide QR code");
+  await press(owner, "Invite Bola");
+  const bola = await t.phone(), old = await t.scan(owner);
+  await bola.goto(old);
+  await press(bola, "Join the shop");
+  await shop.start("7", bola);
+  await press(owner, "Make a new link");
+  await shot(owner, "56-new-link");
+  await owner.getByRole("button", { name: "Make a new link" }).last().click();
+  await owner.getByText("Stopped. Their past sales stay in your list.").waitFor();
+  await press(bola, "Pay 7 USDT");
+  await bola.getByText("E don enter!").waitFor();
+  await press(bola, "New sale");
+  await bola.getByText("The owner has stopped this phone").waitFor();
+  await shot(bola, "57-stopped");
+  const late = await t.phone();
+  await late.goto(old);
+  await late.getByText("The shop owner has stopped this link.").waitFor();
+  await press(owner, "Invite Bola");
+  await bola.goto(await t.scan(owner));
+  await press(bola, "Join the shop");
+  await shop.start("8", bola);
+  await shot(owner, "58-attendants");
+  ok("old link ends after the sale on screen, and the new link works");
   // NEXT
 
   await t.fits({ visitor, owner, staff, customer });

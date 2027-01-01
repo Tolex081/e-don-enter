@@ -6,10 +6,10 @@ import { BNB_CHAIN, TOKENS, type Symbol } from "./core/tokens";
 import { LIVE } from "./mode";
 
 /** `key` opens the private mailbox this attendant shares with the owner. */
-export type Attendant = { id: string; name: string; from: number[]; key: string; sales: Sale[] };
+export type Attendant = { id: string; name: string; from: number[]; key: string; sales: Sale[]; stopped?: boolean };
 /** `saved` means the owner has written down the words that bring this shop back. Real money only. */
 export type Owner = { shop: string; master: `0x${string}`; nextIndex: number; attendants: Attendant[]; saved?: boolean; pricing?: Pricing };
-export type Staff = { key: string; shop: string; name: string; slots: WatchSlot[]; sales: Sale[]; current?: string; pricing?: Pricing };
+export type Staff = { key: string; shop: string; name: string; slots: WatchSlot[]; sales: Sale[]; current?: string; pricing?: Pricing; stopped?: boolean };
 export type Gathered = { ids: string[]; balance: Record<Symbol, string> };
 /** Payments this customer's phone has sent or may have sent, so it can warn before paying twice. */
 export type Sent = { address: string; due: string };

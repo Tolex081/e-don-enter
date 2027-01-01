@@ -76,7 +76,7 @@ export async function restoreShop(master: `0x${string}`) {
     shop = hello.shop;
     pricing = foldPricing(msgs);
     const from = foldSlots(msgs).map(s => s.index).filter(i => i % BATCH === 1);
-    attendants.push({ id: newId(), name: hello.name, from, key, sales: [] });
+    attendants.push({ id: newId(), name: hello.name, from, key, sales: [], ...(wasStopped(msgs) && { stopped: true }) });
   }
   if (attendants.length === 0)
     attendants.push({ id: newId(), name: "Earlier sales", from: [0, 1, 2, 3, 4].map(i => i * BATCH + 1), key: mailboxKey(master, 0), sales: [] });
@@ -84,11 +84,28 @@ export async function restoreShop(master: `0x${string}`) {
   save("ede2:owner", { shop, master, nextIndex, attendants, saved: true, ...(pricing && { pricing }) });
 }
 
+const wasStopped = (msgs: Msg[]) => msgs.some(m => m.t === "stop");
+
+/**
+ * Ends an attendant's access. Their phone already holds keys to see the addresses it was given, so those
+ * addresses are never used again. The owner keeps watching them, in case a customer pays late.
+ */
+export function stopAttendant(id: string, again = false) {
+  const owner = load("ede2:owner")!;
+  const a = owner.attendants.find(x => x.id === id);
+  if (!a || a.stopped) return;
+  queue(a.key, { t: "stop" });
+  const after = { ...owner, attendants: owner.attendants.map(x => (x.id === id ? { ...x, stopped: true } : x)) };
+  save("ede2:owner", after);
+  if (again) addAttendant(a.name, after);
+  void flush();
+}
+
 /** Sets the shop's currency on this phone and on every attendant's. */
 export function setPricing(pricing?: Pricing) {
   const { pricing: _, ...owner } = load("ede2:owner")!;
   save("ede2:owner", { ...owner, ...(pricing && { pricing }) });
-  for (const a of owner.attendants) queue(a.key, { t: "pricing", ...pricing });
+  for (const a of owner.attendants) if (!a.stopped) queue(a.key, { t: "pricing", ...pricing });
   void flush();
 }
 
@@ -117,9 +134,10 @@ export async function syncOwner() {
 // ---- Attendant's phone
 
 /** Reads the owner's side of a link without joining. Returns null if there is nothing there. */
-export async function readInvite(key: string): Promise<{ shop: string; name: string } | null> {
+export async function readInvite(key: string): Promise<{ shop: string; name: string } | "stopped" | null> {
   const [msgs = []] = await receive([key]);
   const hello = msgs.find(m => m.t === "hello");
+  if (wasStopped(msgs)) return "stopped";
   return hello && msgs.some(m => m.t === "slots") ? { shop: hello.shop, name: hello.name } : null;
 }
 
@@ -138,6 +156,11 @@ export async function syncStaff() {
   const used = new Set(sales.filter(s => s.id !== staff.current).map(s => s.index));
   const known = new Map([...foldSlots(msgs), ...staff.slots].map(s => [s.index, s]));
   const { pricing: _, ...rest } = staff, pricing = foldPricing(msgs);
+  if (staff.stopped || wasStopped(msgs)) {
+    // The sale on the screen may be finished, because its customer may be paying right now. Everything else goes.
+    const now = sales.find(s => s.id === staff.current);
+    return save("ede2:staff", { ...rest, stopped: true, sales: now ? [now] : [], slots: now ? staff.slots.filter(s => s.index === now.index) : [] });
+  }
   save("ede2:staff", { ...rest, ...(pricing && { pricing }), sales, slots: [...known.values()].filter(s => !used.has(s.index)).sort((a, b) => a.index - b.index) });
 }
 
@@ -155,6 +178,7 @@ export async function claimSale(amount: bigint, symbol: Symbol, price?: Price): 
   for (let tries = 0; tries < 10; tries++) {
     await syncStaff();
     const staff = load("ede2:staff")!;
+    if (staff.stopped) return null;
     // Money already at an address would turn a new sale green before its customer paid.
     const free = freeSlots(staff);
     const paid = await paymentSource.payments(free);
@@ -187,5 +211,5 @@ export function leaveSale() {
   const staff = load("ede2:staff");
   if (!staff) return;
   const { current: _, ...rest } = staff;
-  save("ede2:staff", { ...rest, slots: freeSlots(staff) });
+  save("ede2:staff", staff.stopped ? { ...rest, sales: [], slots: [] } : { ...rest, slots: freeSlots(staff) });
 }

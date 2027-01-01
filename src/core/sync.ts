@@ -8,6 +8,8 @@ export type Msg =
   | { t: "slots"; packed: string }
   /** The shop's own currency. No code means the shop prices in USDT. The newest message counts. */
   | { t: "pricing"; code?: string; rate?: string }
+  /** The owner has stopped this attendant. Nothing after this can start a sale. */
+  | { t: "stop" }
   | { t: "sale"; id: string; index: number; amount: string; symbol: Symbol; createdAt: number; price?: Price }
   /** `seen` is how much had entered when the attendant closed the sale. */
   | { t: "close"; id: string; paid: boolean; seen: string };
@@ -26,6 +28,7 @@ export function readMsg(raw: unknown): Msg | null {
   const m = raw as Record<string, unknown>;
   if (m.t === "hello" && text(m.shop, 40) && text(m.name, 40)) return { t: "hello", shop: m.shop, name: m.name };
   if (m.t === "slots" && text(m.packed, 12_000)) return { t: "slots", packed: m.packed };
+  if (m.t === "stop") return { t: "stop" };
   if (m.t === "pricing" && m.code === undefined) return { t: "pricing" };
   if (m.t === "pricing" && isCurrency(m.code) && (m.rate === undefined || (text(m.rate, 20) && parseRate(m.rate))))
     return { t: "pricing", code: m.code, ...(typeof m.rate === "string" && { rate: m.rate }) };
@@ -55,8 +58,10 @@ export function foldPricing(msgs: Msg[]): Pricing | undefined {
 export function foldSales(known: Sale[], msgs: Msg[], allowed: (index: number) => boolean = () => true): Sale[] {
   const byIndex = new Map(known.map(s => [s.index, s]));
   const byId = new Map(known.map(s => [s.id, s.index]));
+  let stopped = false;
   for (const m of msgs) {
-    if (m.t === "sale" && allowed(m.index) && !byIndex.has(m.index) && !byId.has(m.id)) {
+    if (m.t === "stop") stopped = true;
+    if (m.t === "sale" && !stopped && allowed(m.index) && !byIndex.has(m.index) && !byId.has(m.id)) {
       const { t: _, ...sale } = m;
       byIndex.set(m.index, sale);
       byId.set(m.id, m.index);

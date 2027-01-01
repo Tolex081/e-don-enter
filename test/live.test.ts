@@ -132,13 +132,13 @@ it("keeps what it has read when the host stops it halfway, and carries on from t
   for (let n = 1; n <= 6; n++) { mine([sealed(watchSlot(master, n).address, BigInt(n))]); chain.block += 5000; }
   const db = await openDb({ url: ":memory:" });
   await db.batch(chainTables(START), "write");
-  let left = 12; // Only this many searches before the host gives up, each time it wakes us.
+  let left = 10; // Only this many searches before the host gives up, each time it wakes us.
   const tired: Reader = { ...reader(() => false), logs: async (a, b) => { if (left-- <= 0) throw new Error("frozen"); return reader(() => false).logs(a, b); } };
   const reached: number[] = [];
   for (let wake = 0; wake < 6; wake++) {
-    left = 12;
+    left = 10;
     let kept: Promise<unknown> | undefined;
-    const copy = createChain({ db, near: tired, deep: [tired], rest: 0, pause: 0, keep: work => { kept = work; } });
+    const copy = createChain({ db, near: { ...tired }, deep: [tired], rest: 0, pause: 0, keep: work => { kept = work; } });
     await copy.fresh();
     expect(kept, "the host must be asked for time to finish").toBeInstanceOf(Promise);
     reached.push((await copy.after(0)).upTo);

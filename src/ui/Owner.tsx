@@ -7,11 +7,11 @@ import { BNB_CHAIN, TOKENS, type Symbol } from "../core/tokens";
 import { LIVE } from "../mode";
 import { paymentSource } from "../pay";
 import { demoGatherFee } from "../pay/demo";
-import { addAttendant, createShop, syncOwner, topUp } from "../shop";
+import { addAttendant, createShop, stopAttendant, syncOwner, topUp } from "../shop";
 import { BATCH, expectedOf, indexesOf, load, LOW, save, unusedCount, useStored, type Attendant, type Owner } from "../store";
 import { showPrice } from "../core/price";
 import { Collect, type Loose } from "./Collect";
-import { Badge, Field, money, Qr, TopBar, useRepeat } from "./parts";
+import { Badge, Confirm, Field, money, Qr, TopBar, useRepeat } from "./parts";
 import { Prices } from "./Prices";
 import { Restore, SaveWords } from "./Words";
 
@@ -205,6 +205,11 @@ function SaleRow({ row }: { row: Row }) {
 function AttendantRow({ a, n, left }: { a: Attendant; n: number; left: number }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<boolean>();
+  if (a.stopped)
+    return (
+      <li className="attendant stopped"><div className="who"><Badge name={a.name} n={n} /><div className="what"><strong>{a.name}</strong>
+        <span className="muted">Stopped. Their past sales stay in your list.</span></div></div></li>
+    );
   const link = `${window.location.origin}${window.location.pathname}#/join/${a.key}`;
   const copy = async () => {
     // Copying is blocked on http:// addresses, so the link is shown to copy by hand instead.
@@ -228,8 +233,13 @@ function AttendantRow({ a, n, left }: { a: Attendant; n: number; left: number })
           <button className="secondary" onClick={copy}>Copy link instead</button>
           {copied !== undefined && <p role="status">{copied ? "Link copied." : "Press and hold the link below to copy it."}</p>}
           {copied === false && <input readOnly value={link} aria-label={`Link for ${a.name}`} onFocus={e => e.target.select()} />}
+          <p className="muted">If someone else may have this link, make a new one. The old one stops working, and {a.name} joins again.</p>
+          <Confirm label="Make a new link" yes="Make a new link" onYes={() => stopAttendant(a.id, true)}
+            question={`${a.name}'s phone will stop, and they must scan the new QR code.`} />
         </div>
       )}
+      <Confirm label={`Stop ${a.name}`} yes={`Stop ${a.name}`} onYes={() => stopAttendant(a.id)}
+        question={`${a.name} can finish the sale on their screen, but can't start another. They will still know about sales they already made. You can't undo this, but you can add them again.`} />
     </li>
   );
 }

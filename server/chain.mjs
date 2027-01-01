@@ -7,7 +7,7 @@ const ADAPTER = "0x96F77C57a9fD3C3bD9fa249dEd3D81335BFD053b";
 const OFFICIAL = "0xbcab4a348e091a47923a602d09d79077ff8a31f227355c9acdf628b6900db9f3";
 /** Where reading begins, and AnomaPay's own count of notes at that block. Shops are newer than this. */
 const START = { block: 142_589_377, count: 12_019 };
-const STEP = 500, LEAP = 20_000, PIECE = 2000, RECENT = 5000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
+const STEP = 500, LEAP = 20_000, PIECE = 2000, RECENT = 9000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
 /** No single question may hold us up. Left alone, a busy service can ask to be tried again much later. */
 const LIMIT_MS = 5000, TRIES = 3;
 const abi = parseAbi([
@@ -27,7 +27,7 @@ const reader = url => {
     timeOf: async block => Number((await c.getBlock({ blockNumber: BigInt(block) })).timestamp) * 1000,
   };
 };
-/** `near` is quick but only knows recent blocks. `deep` knows them all, with strict limits. */
+/** `near` is quick and answers about the last hour in one go, but knows nothing older. `deep` knows them all, with strict limits. */
 export const publicReaders = () => ({
   near: reader("https://bsc-rpc.publicnode.com"),
   deep: [reader("https://56.rpc.thirdweb.com"), reader("https://bsc.api.pocket.network")],
@@ -71,14 +71,14 @@ export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pa
 
   /** Tries each service in turn until one gives as many notes as AnomaPay's contract says were made. */
   async function read(from, to, expected, recent) {
-    const services = recent ? [near, ...deep] : deep;
-    for (const r of services) {
+    for (const r of recent ? [near, ...deep] : deep) {
+      const step = r === near ? RECENT : STEP;
       try {
         const logs = [];
-        for (let f = from; f <= to; f += STEP) {
+        for (let f = from; f <= to; f += step) {
           // If this service refuses one part, another may have it. The count below catches anything missed.
-          logs.push(...await first([r, ...services.filter(s => s !== r)], s => s.logs(f, Math.min(f + STEP - 1, to))));
-          if (f + STEP <= to) await wait(pause);
+          logs.push(...await first(r === near ? [near] : [r, ...deep.filter(s => s !== r)], s => s.logs(f, Math.min(f + step - 1, to))));
+          if (f + step <= to) await wait(pause);
         }
         const { created, rows } = rowsFrom(logs);
         if (created !== expected) continue;
@@ -104,7 +104,7 @@ export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pa
       // Nothing new means nothing to search for, however long we were away.
       // Otherwise leap over quiet stretches, and read busy ones in small pieces that are each saved.
       let to = head.block, count = total;
-      for (const size of [LEAP, PIECE]) if (count !== at.count && to > at.block + size) {
+      if (head.block - at.block > RECENT) for (const size of [LEAP, PIECE]) if (count !== at.count && to > at.block + size) {
         to = at.block + size;
         count = await countAt(to);
       }

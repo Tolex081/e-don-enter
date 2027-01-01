@@ -14,7 +14,7 @@ import { claimSale, closeSale, freeSlots, joinShop, leaveSale, readInvite, syncS
 import { expectedOf, LOW, useStored, type Staff } from "../store";
 import { Confirm, Field, Icon, money, Qr, TopBar, useRepeat } from "./parts";
 
-type Invite = "looking" | "offline" | "empty" | { shop: string; name: string };
+type Invite = "looking" | "offline" | "empty" | "stopped" | { shop: string; name: string };
 
 export function Join({ code }: { code: string }) {
   const staff = useStored("ede2:staff");
@@ -29,6 +29,11 @@ export function Join({ code }: { code: string }) {
     return (
       <><TopBar title="This link is not complete" back="#/" />
         <div className="page"><p className="lead">Part of the link is missing. Ask the shop owner to send it again, or scan the QR code on their phone.</p></div></>
+    );
+  if (invite === "stopped")
+    return (
+      <><TopBar title="This link has ended" back="#/" />
+        <div className="page"><p className="lead">The shop owner has stopped this link. Ask them for a new one.</p></div></>
     );
   if (typeof invite === "string")
     return (
@@ -74,6 +79,14 @@ export function StaffScreen() {
     );
   const sale = staff.sales.find(s => s.id === staff.current);
   const slot = sale && staff.slots.find(s => s.index === sale.index);
+  if (staff.stopped && !(sale && slot))
+    return (
+      <><TopBar title={staff.shop} back="#/" />
+        <div className="page">
+          <p className="lead">The owner has stopped this phone from confirming payments for {staff.shop}.</p>
+          <p>If this is a mistake, ask the owner for a new link.</p>
+        </div></>
+    );
   return sale && slot ? <Watching key={sale.id} sale={sale} slot={slot} shop={staff.shop} /> : <NewSale staff={staff} />;
 }
 
