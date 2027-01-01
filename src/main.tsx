@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { flush } from "./shop";
 import { LIVE } from "./mode";
 import { clearOldDemo, clearPhone, useStored } from "./store";
+import { Compare } from "./ui/Compare";
 import { Canopy, Logo } from "./ui/Logo";
 import { OwnerScreen } from "./ui/Owner";
 import { Confirm, useRepeat } from "./ui/parts";
@@ -31,6 +32,7 @@ function Home() {
         <a className="button primary" href="#/owner">{owner ? `Open ${owner.shop} as the owner` : "I own the shop"}</a>
         <a className="button staff" href="#/staff">{staff ? `Take a payment as ${staff.name}` : "I'm an attendant"}</a>
       </div>
+      <a className="button secondary" href="#/compare">See what this hides</a>
       <a className="quiet" href={LIVE ? "/demo/" : "/"}>{LIVE ? "Try it with pretend money first" : "Use real money"}</a>
       {(owner || staff) && (LIVE
         ? <Confirm label="Remove this shop from this phone" yes="Remove it" onYes={clearPhone}
@@ -55,10 +57,11 @@ function App() {
       <main data-person={route === "owner" ? "owner" : route === "staff" || route === "join" ? "staff" : route === "pay" ? "customer" : undefined}>
         {unsafe && <div className="page"><h1>This address isn't secure</h1><p className="lead">Real money needs an address that starts with https. You can still try the app with pretend money.</p>
           <a className="button primary" href="/demo/">Open the demo</a></div>}
-        {!unsafe && ready === "loading" && <div className="page"><p className="lead" role="status">Opening…</p></div>}
-        {!unsafe && ready === "failed" && <div className="page"><p className="lead" role="alert">The app didn't open fully. Check your internet and reload the page.</p>
+        {!unsafe && route === "compare" && <Compare />}
+        {!unsafe && route !== "compare" && ready === "loading" && <div className="page"><p className="lead" role="status">Opening…</p></div>}
+        {!unsafe && route !== "compare" && ready === "failed" && <div className="page"><p className="lead" role="alert">The app didn't open fully. Check your internet and reload the page.</p>
           <button className="primary" onClick={() => window.location.reload()}>Reload</button></div>}
-        {!unsafe && ready === "yes" && (route === "owner" ? <OwnerScreen /> : route === "staff" ? <StaffScreen />
+        {!unsafe && route !== "compare" && ready === "yes" && (route === "owner" ? <OwnerScreen /> : route === "staff" ? <StaffScreen />
           : route === "join" ? <Join key={code} code={code} /> : route === "pay" ? <PayScreen key={hash} hash={hash} /> : <Home />)}
       </main>
     </>
