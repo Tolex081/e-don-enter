@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { calm, useInView } from "./motion";
 import { Icon, TopBar } from "./parts";
 
 // Made-up figures. An ordinary wallet really does show all of this to anyone who has its address.
@@ -13,15 +14,23 @@ const rows = [
 const sides = [["plain", "Ordinary wallet"], ["ours", "E Don Enter"]] as const;
 
 /** The switch and the list, used here and on the home page. */
-export function Covered({ onSide }: { onSide?: (covered: boolean) => void }) {
+export function Covered({ onSide, shows }: { onSide?: (covered: boolean) => void; shows?: boolean }) {
   const [side, setSide] = useState<"plain" | "ours">("plain");
   const covered = side === "ours";
+  // On the home page it makes the switch once by itself, unless the visitor got there first.
+  const [touched, setTouched] = useState(false);
+  const [box, inView] = useInView<HTMLDivElement>("-35% 0px");
+  useEffect(() => {
+    if (!shows || touched || !inView || calm()) return;
+    const t = window.setTimeout(() => { setTouched(true); setSide("ours"); }, 1800);
+    return () => window.clearTimeout(t);
+  }, [shows, touched, inView]);
   return (
-    <div className="switch">
+    <div className="switch" ref={box}>
         <fieldset className="choice">
           <legend>The customer paid with</legend>
           {sides.map(([id, text]) => (
-            <label key={id}><input type="radio" name="side" checked={side === id} onChange={() => { setSide(id); onSide?.(id === "ours"); }} /><span>{text}</span></label>
+            <label key={id}><input type="radio" name="side" checked={side === id} onChange={() => { setTouched(true); setSide(id); onSide?.(id === "ours"); }} /><span>{text}</span></label>
           ))}
         </fieldset>
         <section className="compare" aria-live="polite">

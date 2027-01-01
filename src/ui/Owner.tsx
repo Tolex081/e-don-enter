@@ -10,6 +10,7 @@ import { demoGatherFee } from "../pay/demo";
 import { addAttendant, createShop, stopAttendant, syncOwner, topUp } from "../shop";
 import { BATCH, expectedOf, indexesOf, load, LOW, save, unusedCount, useStored, type Attendant, type Owner } from "../store";
 import { showPrice } from "../core/price";
+import { useCount } from "./motion";
 import { Collect, type Loose } from "./Collect";
 import { Day, dayOf, type Taken } from "./Day";
 import { Badge, Confirm, Field, money, Qr, TopBar, useRepeat } from "./parts";
@@ -104,6 +105,7 @@ function Shop({ owner, page }: { owner: Owner; page: string }) {
     return Object.fromEntries(symbols.map(s => [s, every.filter(p => isToken(p, s)).reduce((sum, p) => sum + p.amount, 0n)])) as Record<Symbol, bigint>;
   }, [payments]);
 
+  const usdt = useCount(totals.USDT), usdc = useCount(totals.USDC);
   const left = (a: Attendant) => unusedCount(a, i => !!payments?.get(i)?.length);
   const taken = rows.map(takenOf);
 
@@ -112,8 +114,8 @@ function Shop({ owner, page }: { owner: Owner; page: string }) {
       <TopBar title={owner.shop} back="#/">
         {tab === "sales" && <section className="entered" aria-labelledby="total">
           <h2 id="total">Money entered</h2>
-          <p className="total">{money(totals.USDT, "USDT")}</p>
-          {totals.USDC > 0n && <p className="total">{money(totals.USDC, "USDC")}</p>}
+          <p className="total">{money(usdt, "USDT")}</p>
+          {totals.USDC > 0n && <p className="total">{money(usdc, "USDC")}</p>}
           <p>Only you can see this total.</p>
           {stale && <p className="note" role="status">Can't check right now. This list may be out of date.</p>}
         </section>}

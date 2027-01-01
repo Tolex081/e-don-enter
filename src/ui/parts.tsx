@@ -4,6 +4,8 @@ import { formatAmount } from "../core/amount";
 import { TOKENS, type Symbol } from "../core/tokens";
 
 const paths = {
+  pause: "M9 6v12M15 6v12",
+  play: "M8 5.500v13l10.500-6.500z",
   list: "M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9.500 8.500h5M9.500 12.500h5",
   people: "M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20a6.500 6.500 0 0113 0M16 4.500a3.500 3.500 0 010 6.200M18.500 14.200a6.500 6.500 0 013 5.800",
   tag: "M3.500 11.500v-8h8l9 9-8 8zM8 8h.01",

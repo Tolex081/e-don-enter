@@ -10,8 +10,13 @@ try {
   const visitor = await t.phone();
   await visitor.goto(t.base);
   const scene = visitor.getByRole("group", { name: "Try a pretend sale" });
+  // Left alone it plays by itself. A mouse over it hands it to the visitor.
+  await scene.getByText("E don enter!").waitFor({ timeout: 8000 });
+  await scene.hover();
+  await scene.getByRole("button", { name: "Play again" }).click();
   await scene.getByText("Has it entered?").waitFor();
   await scene.getByText("342 USDT").waitFor();
+  await visitor.waitForTimeout(3000);
   await scene.getByRole("button", { name: "Pay", exact: true }).click();
   await scene.getByText("E don enter!").waitFor();
   await scene.getByText("354 USDT").waitFor();
@@ -21,6 +26,14 @@ try {
   await t.fits({ home: visitor });
   await visitor.setViewportSize({ width: 390, height: 844 });
   ok("home page plays one pretend sale and saves nothing");
+  for (const [i, title] of ["Type the price", "Show the code", "They pay in private", "E don enter!"].entries()) {
+    await visitor.evaluate(n => { const r = document.querySelector(".sale-story").getBoundingClientRect(); scrollTo(0, scrollY + r.top + r.height * (0.02 + n * 0.245)); }, i);
+    await visitor.locator(".tells .now", { hasText: title }).waitFor();
+  }
+  await visitor.getByRole("button", { name: "Stop moving" }).click();
+  assert.equal(await visitor.locator(".belt").evaluate(e => getComputedStyle(e).animationPlayState), "paused");
+  await visitor.getByRole("button", { name: "Start moving" }).click();
+  ok("one pinned phone shows a whole sale as the page scrolls, and the movement can be stopped");
   await visitor.getByRole("link", { name: "See what this hides" }).click();
   await visitor.getByRole("heading", { name: "What can your attendant see?" }).waitFor();
   await visitor.waitForFunction(() => scrollY === 0);

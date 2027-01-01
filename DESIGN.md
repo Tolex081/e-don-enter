@@ -52,3 +52,15 @@ to redraw the favicon, phone icons and share picture. Don't recolour it, or put 
   if someone was watching when the money landed.
 - Receipt: it prints from the top down.
 - All are switched off for people who ask their phone for less movement.
+
+## Movement
+
+The app should feel like a busy market: lively, but never in the way.
+
+- **One sale, told by scrolling.** On the home page one phone stays pinned while the page scrolls. Its screen, the words, the background and the umbrella behind it change together, one step at a time. Green still appears only when the money has entered.
+- **The pretend sale plays by itself** until a mouse, a finger on a button or the keyboard takes over. Then the phones hold still and wait.
+- **Goods, not decoration.** What moves is what a market sells (tomatoes, plantain, cloth, bread) and what a sale does (the coin goes one way, the bag comes back the other). Every drawing is our own, in `src/ui/Goods.tsx`.
+- **Inside the app, movement is small:** buttons press in, screens settle, a new sale drops into the list, the total counts up and always ends on the exact amount.
+- **Anyone can stop it.** There is a "Stop moving" button, and everything stays still for people whose phone asks for less motion.
+- **Cheap phones come first.** Move and turn things only; never animate a shadow, a filter or the inside of a big drawing. Anything off the screen stops.
+- **Words never wait.** Text is readable before, during and without any movement, and no drawing may cover it.

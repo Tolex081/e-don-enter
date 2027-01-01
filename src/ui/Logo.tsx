@@ -11,11 +11,15 @@ const panels = ["var(--orange)", "var(--pink)", "var(--sun)", "var(--turquoise)"
 
 /** A market umbrella seen from the shade underneath it. */
 export const Canopy = () => (
-  <svg className="canopy" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    {panels.map((fill, i) => {
+  <div className="canopy" aria-hidden="true">
+    {/* Each panel is its own picture, so a cheap phone can move it without drawing the awning again. The still copy behind hides any gap. */}
+    {[false, true].flatMap(moves => panels.map((fill, i) => {
       const x = i * 80, bend = (at: number) => 200 + (at - 200) * 0.86;
-      return <path key={fill} fill={fill}
-        d={`M200 -70Q${bend(x)} 0 ${x} 168a40 30 0 0 0 80 0Q${bend(x + 80)} 0 200 -70z`} />;
-    })}
-  </svg>
+      return (
+        <svg key={`${fill}${moves}`} className={moves ? "breeze" : undefined} style={moves ? { animationDelay: `${i * -0.9}s` } : undefined} viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice">
+          <path fill={fill} d={`M200 -70Q${bend(x)} 0 ${x} 168a40 30 0 0 0 80 0Q${bend(x + 80)} 0 200 -70z`} />
+        </svg>
+      );
+    }))}
+  </div>
 );
