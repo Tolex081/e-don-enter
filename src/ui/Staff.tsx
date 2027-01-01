@@ -15,6 +15,8 @@ import { expectedOf, LOW, save, useStored, type Staff } from "../store";
 import { announce, getReady, SAYINGS } from "../voice";
 import { dayOf } from "./Day";
 import { Confirm, Field, Icon, money, Qr, TopBar, useRepeat } from "./parts";
+import { Coin, Confetti } from "./Entered";
+import { Keypad } from "./Keypad";
 import { Progress } from "./Progress";
 import { Receipt } from "./Receipt";
 
@@ -156,7 +158,7 @@ function NewSale({ staff }: { staff: Staff }) {
         ) : (
           <>
             <Field label={local ? `How much is the customer paying, in ${CURRENCIES[pricing.code]}?` : "How much is the customer paying?"} error={error}>
-              <input className="amount" inputMode="decimal" autoComplete="off" placeholder="0" autoFocus value={text}
+              <input className="amount" inputMode="none" autoComplete="off" placeholder="0" autoFocus value={text}
                 aria-invalid={!!error} onChange={e => { setText(e.target.value); setError(undefined); }} />
             </Field>
             {pricing && (
@@ -175,6 +177,7 @@ function NewSale({ staff }: { staff: Staff }) {
                 <label key={s}><input type="radio" name="token" checked={symbol === s} onChange={() => setSymbol(s)} /><span>{s}</span></label>
               ))}
             </fieldset>
+            <Keypad value={text} onChange={next => { setText(next); setError(undefined); }} />
             <button className="primary" type="submit" disabled={busy}>{busy ? "Starting…" : "Show QR code"}</button>
             {free.length <= LOW && (
               <p className="note">You can start {free.length} more {free.length === 1 ? "sale" : "sales"}. Ask the owner to add more soon.</p>
@@ -206,6 +209,8 @@ function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: str
   const expected = useMemo(() => expectedOf(sale), [sale]);
   const [seen, setSeen] = useState<Check>({ kind: "waiting" });
   const [checked, setChecked] = useState<number>();
+  // Only money that lands while someone is watching is celebrated, not a sale that is opened again.
+  const [fresh] = useState(!sale.closed);
   // Remembered even if the connection drops before the sale is cancelled.
   const entered = useRef(0n);
   const look = async () => {
@@ -262,8 +267,9 @@ function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: str
   return (
     <div className="counter">
       <section className={`sale is-${check.kind}`} aria-label="Payment status">
+        {fresh && check.kind === "paid" && <Confetti />}
         <div className="says" role="status" aria-live="assertive">
-          {says.icon && <Icon name={says.icon} />}
+          {check.kind === "paid" ? <Coin /> : says.icon && <Icon name={says.icon} />}
           <h1 lang={check.kind === "paid" ? "pcm" : undefined}>{says.big}</h1>
           <p>{says.small}</p>
         </div>

@@ -67,6 +67,7 @@ try {
   await cust3.getByText("This payment link is not complete").waitFor();
   ok("old and damaged QR codes are refused");
 
+  await t.tab(owner, "Sales");
   await press(owner, "See the fee for USDT");
   await owner.getByText("You will have").waitFor();
   await owner.getByText("34.80\u00a0USDT more").waitFor();

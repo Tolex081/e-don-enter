@@ -32,6 +32,7 @@ export async function phones(shots) {
       return found.data;
     },
     press: (p, name) => p.getByRole("button", { name, exact: true }).click(),
+    tab: (p, name) => p.locator(".tabs a", { hasText: name }).click(),
     shot: (p, name, fullPage = false) => shots && p.screenshot({ path: `${shots}/${name}.png`, fullPage }),
     ok: t => console.log("PASS", t),
     async fits(list) {
@@ -61,6 +62,7 @@ export async function openShop(t) {
   const invite = await t.scan(owner);
   await staff.goto(invite);
   await t.press(staff, "Join the shop");
+  await staff.getByLabel("How much is the customer paying?").waitFor();
   const start = async (amount, p = staff) => {
     await p.getByLabel("How much is the customer paying?").fill(amount);
     await t.press(p, "Show QR code");

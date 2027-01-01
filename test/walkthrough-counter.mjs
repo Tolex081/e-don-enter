@@ -19,6 +19,14 @@ try {
 
   await staff.getByLabel("How much is the customer paying?").waitFor();
   await shot(staff, "60-new-sale");
+  const amount = staff.getByLabel("How much is the customer paying?");
+  for (const key of ["0", "1", "2", "Point", "Point", "5", "7", "Delete last number"]) await press(staff, key);
+  assert.equal(await amount.inputValue(), "12.5");
+  await press(staff, "Show QR code");
+  await staff.getByText("Waiting for 12.50 USDT").waitFor();
+  await press(staff, "Cancel sale"); await press(staff, "Cancel sale");
+  ok("big number keys type a price, with one point only");
+
   await start("12");
   await step("Customer scanned the code").getByText("Waiting").waitFor();
   const customer = await t.phone();
@@ -39,16 +47,19 @@ try {
   await customer.getByLabel("It works").check();
   await press(customer, "Try again");
   await staff.getByText("E don enter!").waitFor();
-  await staff.waitForTimeout(3500);
+  assert.equal(await staff.locator(".confetti i").count(), 30);
+  await staff.waitForTimeout(350); await t.shot(staff, "66-land");
+  await staff.waitForTimeout(450); await t.shot(staff, "67-confetti");
+  await staff.waitForTimeout(2700);
   assert.deepEqual(await said(), ["E don enter!"]);
   ok("phone says \"E don enter!\" once, without the amount");
 
   await press(staff, "Make a receipt");
-  await staff.getByAltText("Receipt from Ade Phones for 12\u00a0USDT, sale 1").waitFor();
+  await staff.getByAltText("Receipt from Ade Phones for 12\u00a0USDT, sale 2").waitFor();
   await staff.waitForTimeout(800);
   await shot(staff, "62-receipt");
   const [file] = await Promise.all([staff.waitForEvent("download"), staff.getByRole("link", { name: "Save receipt" }).click()]);
-  assert.equal(file.suggestedFilename(), "receipt-sale-1.png");
+  assert.equal(file.suggestedFilename(), "receipt-sale-2.png");
   const path = await file.path(), png = PNG.sync.read(readFileSync(path));
   assert.equal(png.width, 1080);
   if (process.argv[2]) await file.saveAs(`${process.argv[2]}/63-receipt-file.png`);
@@ -70,13 +81,14 @@ try {
   await shot(staff, "64-after-sales");
   ok("attendant can silence or change the voice, and sees today's own total");
 
+  await t.tab(owner, "Sales");
   const day = owner.locator("section", { has: owner.getByRole("heading", { name: "Close of day" }) });
   await day.getByText("Musa, 2 sales").waitFor();
   assert.match(await day.innerText(), /Total, 2 sales\s+42\sUSDT/);
   // Pretend the first sale was yesterday.
   await owner.evaluate(() => {
     const o = JSON.parse(localStorage.getItem("ede2:owner"));
-    o.attendants[0].sales[0].createdAt -= 86_400_000;
+    o.attendants[0].sales[1].createdAt -= 86_400_000;
     localStorage.setItem("ede2:owner", JSON.stringify(o));
   });
   await owner.reload();

@@ -27,15 +27,15 @@ export function Day({ taken }: { taken: Taken[] }) {
       <h2 id="day">Close of day</h2>
       <p aria-live="polite"><strong>{day === today ? "Today" : name}</strong></p>
       {withMoney.length === 0 ? <p className="muted">No money entered {day === today ? "yet today" : "on this day"}.</p> : (
-        <dl className="sums">
+        <dl className="bands">
           {people.map(([n, who]) => {
             const mine = withMoney.filter(t => t.n === n);
-            return <div key={n}><dt>{who}, {count(mine.length)}</dt><dd>{total(mine)}</dd></div>;
+            return <div key={n} className={`band c${n % 5}`}><dt>{who}, {count(mine.length)}</dt><dd>{total(mine)}</dd></div>;
           })}
-          <div className="all"><dt>Total, {count(withMoney.length)}</dt><dd>{total(withMoney)}</dd></div>
+          <div className="band all"><dt>Total, {count(withMoney.length)}</dt><dd>{total(withMoney)}</dd></div>
           {codes.map(code => {
             const priced = withMoney.filter(t => t.paid && t.price?.code === code);
-            return <div key={code}><dt>{count(priced.length)} priced in {CURRENCIES[code]}</dt>
+            return <div key={code} className="priced"><dt>{count(priced.length)} priced in {CURRENCIES[code]}</dt>
               <dd>{showPrice({ code, amount: priced.reduce((sum, t) => sum + BigInt(t.price!.amount), 0n).toString() })}</dd></div>;
           })}
         </dl>

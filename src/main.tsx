@@ -61,7 +61,7 @@ function App() {
         {!unsafe && route !== "compare" && ready === "loading" && <div className="page"><p className="lead" role="status">Opening…</p></div>}
         {!unsafe && route !== "compare" && ready === "failed" && <div className="page"><p className="lead" role="alert">The app didn't open fully. Check your internet and reload the page.</p>
           <button className="primary" onClick={() => window.location.reload()}>Reload</button></div>}
-        {!unsafe && route !== "compare" && ready === "yes" && (route === "owner" ? <OwnerScreen /> : route === "staff" ? <StaffScreen />
+        {!unsafe && route !== "compare" && ready === "yes" && (route === "owner" ? <OwnerScreen page={code} /> : route === "staff" ? <StaffScreen />
           : route === "join" ? <Join key={code} code={code} /> : route === "pay" ? <PayScreen key={hash} hash={hash} /> : <Home />)}
       </main>
     </>

@@ -16,6 +16,18 @@ The look is a **market umbrella** over a street stall: bright panels above, clea
 **Green, amber and red mean payment status and nothing else.** Green is only ever "paid".
 While a sale is waiting, the umbrella's edge is many colours. When there is an answer, the whole screen takes that one colour.
 
+## Cloth
+
+Each person's coloured top is printed like market cloth, in a slightly darker shade of its own colour, so words stay easy to read:
+rings for the owner, diamonds for the attendant, leaves for the customer (`src/ui/cloth-*.svg`, drawn for this app).
+
+## Parts
+
+- **Keypad:** three umbrella panels (orange, sun, turquoise) with dark numbers. A real keyboard works too.
+- **Owner's tabs:** Sales, Attendants, Prices, at the bottom. A small count marks a tab that needs a look.
+- **Close of day:** one strip of awning for each attendant, in their badge colour, with the total in ink.
+- **Receipt:** paper torn from a till roll.
+
 ## Type
 
 - **Ojuju** 800 for big words only: screen titles, "E Don Enter", "E don enter!". Never for amounts or anything small.
@@ -30,5 +42,7 @@ to redraw the favicon, phone icons and share picture. Don't recolour it, or put 
 ## Movement
 
 - Home: the coin rolls into the E once.
-- Paid: the shade slides away and the green answer is underneath.
-- Both are switched off for people who ask their phone for less movement.
+- Paid: the shade slides away, the logo's coin drops in with a tick on it, and scraps of the umbrella fly up. Only once, and only
+  if someone was watching when the money landed.
+- Receipt: it prints from the top down.
+- All are switched off for people who ask their phone for less movement.

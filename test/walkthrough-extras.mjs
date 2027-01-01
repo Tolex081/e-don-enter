@@ -22,7 +22,7 @@ try {
 
   const shop = await openShop(t);
   const { owner, staff } = shop;
-  await owner.goto(t.base + "#/owner");
+  await t.tab(owner, "Prices");
   await owner.getByLabel("My prices are in").selectOption("NGN");
   await owner.getByText("1 USDT is about ₦1,388.94").waitFor();
   await shot(owner, "52-prices");
@@ -40,6 +40,7 @@ try {
   await press(staff, "Pay 10.80 USDT");
   await staff.getByText("10.80 USDT (₦15,000) entered").waitFor();
   await shot(staff, "55-naira-paid");
+  await t.tab(owner, "Sales");
   await owner.getByText("10.80 USDT (₦15,000)").waitFor();
   await owner.getByText("1 sale priced in Nigerian naira").waitFor();
   await press(staff, "New sale");
@@ -51,6 +52,7 @@ try {
   await press(staff, "New sale");
   ok("priced in naira, paid in USDT, and everyone sees both amounts");
 
+  await t.tab(owner, "Prices");
   await owner.getByLabel("My own rate").check();
   await owner.getByLabel("1 USDT in Nigerian naira").fill("1,500");
   await press(owner, "Save prices");
@@ -62,9 +64,9 @@ try {
   await staff.getByLabel("How much is the customer paying?", { exact: true }).waitFor();
   ok("owner's own rate and switching the currency off both reach the attendant");
 
+  await t.tab(owner, "Attendants");
   await owner.getByLabel("Add another attendant").fill("Bola");
   await press(owner, "Add");
-  await press(owner, "Hide QR code");
   await press(owner, "Invite Bola");
   const bola = await t.phone(), old = await t.scan(owner);
   await bola.goto(old);

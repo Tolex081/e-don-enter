@@ -4,6 +4,10 @@ import { formatAmount } from "../core/amount";
 import { TOKENS, type Symbol } from "../core/tokens";
 
 const paths = {
+  list: "M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9.500 8.500h5M9.500 12.500h5",
+  people: "M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20a6.500 6.500 0 0113 0M16 4.500a3.500 3.500 0 010 6.200M18.500 14.200a6.500 6.500 0 013 5.800",
+  tag: "M3.500 11.500v-8h8l9 9-8 8zM8 8h.01",
+  del: "M9 5.500h12v13H9L3 12zM12.500 9.500l5 5M17.500 9.500l-5 5",
   check: "M4 12.5l5.5 5.5L20 7",
   short: "M12 7v6M12 17h.01M12 3a9 9 0 100 18 9 9 0 000-18z",
   stop: "M7 7l10 10M17 7L7 17",

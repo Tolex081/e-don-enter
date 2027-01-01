@@ -43,7 +43,7 @@ try {
   await owner.getByLabel(`Word ${asked[0]}`, { exact: true }).fill("wrong"); await press(owner, "Finish");
   await owner.getByText("Those don't match").waitFor();
   for (const n of asked) await owner.getByLabel(`Word ${n}`, { exact: true }).fill(words[n - 1]);
-  await press(owner, "Finish"); await owner.getByText("Money entered").waitFor();
+  await press(owner, "Finish"); await owner.getByRole("heading", { name: "Attendants" }).waitFor();
   await owner.getByText("20 addresses left").waitFor(); await shot(owner, "32-owner");
   ok("owner must save 12 words before inviting anyone");
 
@@ -61,14 +61,17 @@ try {
   await cust.goto(`${base}#/pay/${address}/USDT/1250000000000000000/${Date.now() + 9e5}/Ade%20Phones`);
   const link = await cust.getByRole("link", { name: /with AnomaPay/ }).getAttribute("href");
   await fits(cust); await shot(cust, "34-pay");
-  await cust.goto(link, { waitUntil: "domcontentloaded", timeout: 45_000 }); 
-  await cust.getByText("Pay the requested amount").waitFor({ timeout: 25_000 }).catch(async () => {
+  // AnomaPay's site can take a while, so it loads while everything else carries on.
+  const anomaPay = (async () => {
+  await cust.goto(link, { waitUntil: "domcontentloaded", timeout: 60_000 }); 
+  await cust.getByText("Pay the requested amount").waitFor({ timeout: 60_000 }).catch(async () => {
     await shot(cust, "35-anomapay");
     throw new Error(`AnomaPay's page did not show the request. It says: ${(await cust.locator("body").innerText()).slice(0, 400)}`);
   });
   const text = await cust.locator("body").innerText(); assert.match(text, /BNB Chain/); assert.match(text, /USDT/);
   await cust.waitForTimeout(1500); await shot(cust, "35-anomapay");
   ok(`AnomaPay's real app opens the request for sale ${index}: ${text.replace(/\s+/g, " ").slice(0, 110)}`);
+  })().then(() => null, e => e);
 
   // From here the money is made up, and typed straight into these two browsers. Nothing is on the blockchain.
   const paid = { id: "0x" + "1".repeat(64), token: "0x55d398326f99059ff775485246999027b3197955", amount: "1250000000000000000", at: Date.now() };
@@ -85,6 +88,7 @@ try {
     throw new Error(`"${text}" never showed. The screen says: ${(await p.locator("main").innerText()).slice(0, 200)}`);
   };
   await until(staff, address, "E don enter!"); await staff.waitForTimeout(900); await shot(staff, "37-green");
+  await owner.locator(".tabs a", { hasText: "Sales" }).click();
   await until(owner, "owner:" + address, "Ready to collect");
   await press(owner, "Collect 1.25\u00a0USDT");
   const claim = await owner.getByRole("link", { name: "Open AnomaPay" }).getAttribute("href");
@@ -103,5 +107,7 @@ try {
   await lost.getByLabel("Your 12 words, in order").fill(words.join(" ")); await press(lost, "Bring back my shop");
   await lost.getByRole("heading", { name: "Ade Phones" }).waitFor(); await lost.getByText("1.25").waitFor(); await shot(lost, "36-restored");
   ok("a new phone brings back the shop, attendant and sale from the 12 words");
+  const wrong = await anomaPay;
+  if (wrong) throw wrong;
   assert.deepEqual(problems, []); ok("no browser errors");
 } finally { await browser.close(); await server?.close(); }

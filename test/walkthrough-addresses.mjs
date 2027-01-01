@@ -32,6 +32,7 @@ try {
   await blank.goto("about:blank");
   await blank.goto(`${t.base}#/pay/${hidden}/USDT/3000000000000000000/${Date.now() + 600000}/Ade%20Phones`);
   await press(blank, "Pay 3\u00a0USDT privately");
+  await t.tab(owner, "Sales");
   await owner.getByText("Entered, but no sale was recorded").waitFor();
   await shot(owner, "12-unrecorded", true);
   ok("owner sees money that entered with no sale recorded");
@@ -50,6 +51,8 @@ try {
     await second.getByLabel("How much is the customer paying?").waitFor();
   }
   ok("a sale never starts on an address that already has money");
+  await owner.locator(".tabs a", { hasText: "Attendants" }).locator("b").waitFor();
+  await t.tab(owner, "Attendants");
   await owner.getByText("No addresses left").waitFor();
   await press(owner, "Add 20 addresses");
   await second.waitForTimeout(5000);

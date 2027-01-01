@@ -4,7 +4,7 @@ import type { Sale } from "../core/sync";
 import { LIVE } from "../mode";
 import { money } from "./parts";
 
-const W = 1080, EDGE = 90;
+const W = 1080, EDGE = 120, RIM = 50, TOOTH = 35;
 const big = (px: number) => `800 ${px}px "Ojuju Variable", sans-serif`;
 const plain = (px: number, weight = 500) => `${weight} ${px}px "Atkinson Hyperlegible Next Variable", sans-serif`;
 
@@ -19,7 +19,7 @@ async function draw(sale: Sale, shop: string, extra: bigint): Promise<{ url: str
     ...(extra > 0n ? [["Extra paid", money(extra, sale.symbol)]] : []),
     ["Paid with", LIVE ? "AnomaPay, privately" : "Pretend money"],
   ] as [string, string][];
-  const priced = sale.price ? 80 : 0, top = 330, H = top + 330 + priced + rows.length * 92 + 190;
+  const priced = sale.price ? 80 : 0, top = 350, H = top + 330 + priced + rows.length * 92 + 220, foot = H - RIM - TOOTH;
 
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
@@ -30,15 +30,24 @@ async function draw(sale: Sale, shop: string, extra: bigint): Promise<{ url: str
     c.fillText(text, x, y, room);
   };
   const ink = "#17123f", soft = "#514d78";
-  c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
-  c.fillStyle = "#2340e0"; c.fillRect(0, 0, W, top - 40);
-  const colours = ["#d3127a", "#ffc629", "#17c3ce", "#ff8a1f"], lobe = W / 12;
+  // Paper from a till roll, torn off at the bottom, on a pale counter.
+  c.fillStyle = "#dfe4ff"; c.fillRect(0, 0, W, H);
+  const teeth = 28, tooth = (W - 2 * RIM) / teeth;
+  c.beginPath(); c.moveTo(RIM, RIM); c.lineTo(W - RIM, RIM); c.lineTo(W - RIM, foot);
+  for (let i = teeth; i > 0; i--) { c.lineTo(RIM + (i - 0.5) * tooth, foot + TOOTH); c.lineTo(RIM + (i - 1) * tooth, foot); }
+  c.closePath();
+  c.save();
+  c.shadowColor = "rgba(23, 18, 63, 0.2)"; c.shadowBlur = 30; c.shadowOffsetY = 12;
+  c.fillStyle = "#fff"; c.fill();
+  c.restore();
+  c.fillStyle = "#2340e0"; c.fillRect(RIM, RIM, W - 2 * RIM, top - 40 - RIM);
+  const colours = ["#d3127a", "#ffc629", "#17c3ce", "#ff8a1f"], lobe = (W - 2 * RIM) / 12;
   for (let i = 0; i < 12; i++) {
     c.fillStyle = colours[i % 4]!;
-    c.beginPath(); c.ellipse((i + 0.5) * lobe, top - 40, lobe / 2, 48, 0, 0, Math.PI); c.fill();
+    c.beginPath(); c.ellipse(RIM + (i + 0.5) * lobe, top - 40, lobe / 2, 48, 0, 0, Math.PI); c.fill();
   }
-  write(LIVE ? "Receipt" : "Demo receipt", EDGE, 110, plain, 42, "#fff");
-  write(shop, EDGE, 215, big, 88, "#fff");
+  write(LIVE ? "Receipt" : "Demo receipt", EDGE, 135, plain, 42, "#fff");
+  write(shop, EDGE, 235, big, 88, "#fff");
   write(money(BigInt(sale.amount), sale.symbol), EDGE, top + 170, px => plain(px, 750), 128, ink);
   if (sale.price) write(showPrice(sale.price), EDGE, top + 250, plain, 56, soft);
   let y = top + 250 + priced;

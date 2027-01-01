@@ -11,18 +11,19 @@ import { addAttendant, createShop, stopAttendant, syncOwner, topUp } from "../sh
 import { BATCH, expectedOf, indexesOf, load, LOW, save, unusedCount, useStored, type Attendant, type Owner } from "../store";
 import { showPrice } from "../core/price";
 import { Collect, type Loose } from "./Collect";
-import { Day, type Taken } from "./Day";
+import { Day, dayOf, type Taken } from "./Day";
 import { Badge, Confirm, Field, money, Qr, TopBar, useRepeat } from "./parts";
 import { Prices } from "./Prices";
+import { Tabs, type Tab } from "./Tabs";
 import { Restore, SaveWords } from "./Words";
 
 const symbols = Object.keys(TOKENS) as Symbol[];
 const isToken = (p: Payment, s: Symbol) => p.settled && p.chainId === BNB_CHAIN && p.token.toLowerCase() === TOKENS[s].address;
 
-export function OwnerScreen() {
+export function OwnerScreen({ page }: { page: string }) {
   const owner = useStored("ede2:owner");
   if (!owner) return <Setup />;
-  return LIVE && !owner.saved ? <SaveWords owner={owner} /> : <Shop owner={owner} />;
+  return LIVE && !owner.saved ? <SaveWords owner={owner} /> : <Shop owner={owner} page={page} />;
 }
 
 function Setup() {
@@ -54,6 +55,9 @@ function Setup() {
   );
 }
 
+/** Brings the QR code clear of the bar at the bottom, so it can be scanned at once. */
+const show = (box: HTMLDivElement | null) => box?.scrollIntoView({ block: "start" });
+
 type Payments = Map<number, Payment[]>;
 type Row = { index: number; who: string; n: number; at: number; sale?: Sale; payments?: Payment[] };
 
@@ -75,7 +79,10 @@ const looseOf = (owner: Owner, payments?: Payments): Loose[] => owner.attendants
   symbols.map(symbol => ({ index, who: a.name, symbol, payments: (payments?.get(index) ?? []).filter(p => isToken(p, symbol) && !p.collected) }))
     .filter(l => l.payments.length > 0)));
 
-function Shop({ owner }: { owner: Owner }) {
+function Shop({ owner, page }: { owner: Owner; page: string }) {
+  // A new shop opens on its attendants, because nothing can be sold until one is invited.
+  const [first] = useState<Tab>(() => (owner.attendants.some(a => a.sales.length > 0) ? "sales" : "staff"));
+  const tab = page === "sales" || page === "staff" || page === "prices" ? page : first;
   const [payments, setPayments] = useState<Payments>();
   const [stale, setStale] = useState(false);
   const [slots] = useState(() => new Map<number, WatchSlot>());
@@ -97,33 +104,39 @@ function Shop({ owner }: { owner: Owner }) {
     return Object.fromEntries(symbols.map(s => [s, every.filter(p => isToken(p, s)).reduce((sum, p) => sum + p.amount, 0n)])) as Record<Symbol, bigint>;
   }, [payments]);
 
+  const left = (a: Attendant) => unusedCount(a, i => !!payments?.get(i)?.length);
+  const taken = rows.map(takenOf);
+
   return (
     <>
       <TopBar title={owner.shop} back="#/">
-        <section className="entered" aria-labelledby="total">
+        {tab === "sales" && <section className="entered" aria-labelledby="total">
           <h2 id="total">Money entered</h2>
           <p className="total">{money(totals.USDT, "USDT")}</p>
           {totals.USDC > 0n && <p className="total">{money(totals.USDC, "USDC")}</p>}
           <p>Only you can see this total.</p>
           {stale && <p className="note" role="status">Can't check right now. This list may be out of date.</p>}
-        </section>
+        </section>}
       </TopBar>
       <div className="page">
+        {tab === "sales" && <>
         {LIVE ? <Collect master={owner.master} loose={looseOf(owner, payments)} /> : <Gather payments={payments} stale={stale} />}
         <section aria-labelledby="sales">
           <h2 id="sales">Sales</h2>
           {rows.length === 0
-            ? <p className="muted">No sales yet. Invite an attendant below, and each sale they start will show here.</p>
+            ? <p className="muted">No sales yet. <a href="#/owner/staff">Invite an attendant</a>, and each sale they start will show here.</p>
             : <ul className="list">{rows.map(r => <SaleRow key={r.index} row={r} />)}</ul>}
         </section>
-        {rows.length > 0 && payments && <Day taken={rows.map(takenOf)} />}
-        <section aria-labelledby="staff">
+        {rows.length > 0 && payments && <Day taken={taken} />}
+        </>}
+        {tab === "staff" && <section aria-labelledby="staff">
           <h2 id="staff">Attendants</h2>
-          <ul className="list">{owner.attendants.map((a, n) => <AttendantRow key={a.id} a={a} n={n} left={unusedCount(a, i => !!payments?.get(i)?.length)} />)}</ul>
+          <ul className="list">{owner.attendants.map((a, n) => <AttendantRow key={a.id} a={a} n={n} left={left(a)} />)}</ul>
           <AddAttendant />
-        </section>
-        <Prices pricing={owner.pricing} />
+        </section>}
+        {tab === "prices" && <Prices pricing={owner.pricing} />}
       </div>
+      <Tabs now={tab} calls={{ sales: taken.filter(t => t.look && dayOf(t.at) === dayOf(Date.now())).length, staff: owner.attendants.filter(a => !a.stopped && left(a) <= LOW).length }} />
     </>
   );
 }
@@ -239,7 +252,7 @@ function AttendantRow({ a, n, left }: { a: Attendant; n: number; left: number })
         <button className="secondary" onClick={() => topUp(a.id)}>Add {BATCH} addresses</button>
       </div>
       {open && (
-        <div className="sent">
+        <div className="sent" ref={show}>
           <Qr link={link} label={`QR code for ${a.name} to join`}>{a.name} scans this with their phone's camera</Qr>
           <p>Show or send this only to {a.name}. Anyone who has it can see payments for {a.name}'s sales, but can't spend.</p>
           <button className="secondary" onClick={copy}>Copy link instead</button>

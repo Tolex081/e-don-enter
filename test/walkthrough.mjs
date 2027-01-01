@@ -68,6 +68,7 @@ try {
   await staff.getByText("Can't start a sale right now").waitFor();
   await shot(staff, "03-offline-start");
   await staff.context().setOffline(false);
+  await t.tab(owner, "Sales");
   await owner.getByText("Wrong token sent").waitFor();
   await owner.waitForFunction(() => JSON.parse(localStorage.getItem("ede2:owner")).attendants[0].sales[3]?.closed, null, { timeout: 8000 });
   ok("fake token goes red, no internet never shows green, and a cancel made offline still reaches the owner");
@@ -82,7 +83,9 @@ try {
   await owner.getByText("25 USDT came after the sale was cancelled").waitFor();
   assert.equal(await owner.getByText("Paid", { exact: true }).count(), 2);
   await owner.getByText("Paid, with 0.50 USDT extra").waitFor();
+  await t.tab(owner, "Attendants");
   await owner.getByText("15 addresses left").waitFor();
+  await t.tab(owner, "Sales");
   await owner.locator(".total", { hasText: "100.50 USDT" }).waitFor();
   await shot(owner, "11-owner", true);
   ok("owner's separate phone shows every sale, the late money, the right total and 15 addresses left");

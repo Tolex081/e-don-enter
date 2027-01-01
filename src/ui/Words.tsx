@@ -55,6 +55,8 @@ export function Restore({ onBack }: { onBack: () => void }) {
     const master = secretFrom(text);
     if (!master) return setError("Those words don't work. Check the spelling and the order. There should be 12.");
     setBusy(true);
+    window.history.replaceState(null, "", "#/owner/sales");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
     await restoreShop(master).catch(() => { setError("Can't connect right now. Check your internet, then try again."); setBusy(false); });
   };
   return (
