@@ -10,8 +10,8 @@ const KEEP_MS = 30 * 24 * 3600_000, PER_MINUTE = 600, PAGE = 500;
 const isChannel = c => typeof c === "string" && /^[0-9a-f]{64}$/.test(c);
 const reply = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 
-export function createApi({ db, readers = publicReaders(), perMinute = PER_MINUTE, getRates, keep }) {
-  const chain = createChain({ db, ...readers, keep });
+export function createApi({ db, readers = publicReaders(), perMinute = PER_MINUTE, getRates, keep, log }) {
+  const chain = createChain({ db, ...readers, keep, log });
   const todaysRates = createRates({ db, getRates });
   let ready;
   const setUp = () => ready ??= db.batch([

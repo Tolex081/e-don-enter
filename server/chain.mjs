@@ -7,7 +7,7 @@ const ADAPTER = "0x96F77C57a9fD3C3bD9fa249dEd3D81335BFD053b";
 const OFFICIAL = "0xbcab4a348e091a47923a602d09d79077ff8a31f227355c9acdf628b6900db9f3";
 /** Where reading begins, and AnomaPay's own count of notes at that block. Shops are newer than this. */
 const START = { block: 142_589_377, count: 12_019 };
-const STEP = 1000, LEAP = 20_000, PIECE = 5000, RECENT = 5000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
+const STEP = 500, LEAP = 20_000, PIECE = 2000, RECENT = 5000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
 const abi = parseAbi([
   "function commitmentCount() view returns (uint256)",
   "event ActionExecuted(bytes32 actionTreeRoot, bytes32[] nullifiers, bytes32[] consumedLogicRefs, bytes32[] commitments, bytes32[] createdLogicRefs)",
@@ -57,14 +57,22 @@ export const chainTables = (start = START) => [
 /** `at` is the time of the block we have read up to, or null while we are still catching up. */
 const UPTO = "SELECT block, count, at FROM chain_upto", ROWS = "SELECT block, tag, blob, tx, at FROM chain_rows";
 
-export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pause = 150, keep }) {
+export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pause = 150, keep, log }) {
+  const note = e => log?.(String(e?.details ?? e?.shortMessage ?? e?.message).slice(0, 200));
+  async function first(services, ask) {
+    for (const s of services) try { return await ask(s); } catch (e) { note(e); }
+    throw new Error("Every service refused");
+  }
+
   /** Tries each service in turn until one gives as many notes as AnomaPay's contract says were made. */
   async function read(from, to, expected, recent) {
-    for (const r of recent ? [near, ...deep] : deep) {
+    const services = recent ? [near, ...deep] : deep;
+    for (const r of services) {
       try {
         const logs = [];
         for (let f = from; f <= to; f += STEP) {
-          logs.push(...await r.logs(f, Math.min(f + STEP - 1, to)));
+          // If this service refuses one part, another may have it. The count below catches anything missed.
+          logs.push(...await first([r, ...services.filter(s => s !== r)], s => s.logs(f, Math.min(f + STEP - 1, to))));
           if (f + STEP <= to) await wait(pause);
         }
         const { created, rows } = rowsFrom(logs);
@@ -75,20 +83,13 @@ export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pa
           row.at = times.get(row.block);
         }
         return rows;
-      } catch { /* Try the next service. */ }
+      } catch (e) { note(e); }
     }
     throw new Error("No service gave the full list");
   }
 
-  async function countAt(block) {
-    for (const r of deep) try { return await r.count(block); } catch { /* Try the next service. */ }
-    throw new Error("No service gave the count");
-  }
-
-  async function newest() {
-    for (const r of [near, ...deep]) try { const head = await r.head(); return { head, total: await r.count(head.block) }; } catch { /* Try the next service. */ }
-    throw new Error("No service gave the newest block");
-  }
+  const countAt = block => first(deep, s => s.count(block));
+  const newest = () => first([near, ...deep], async s => { const head = await s.head(); return { head, total: await s.count(head.block) }; });
 
   async function refresh() {
     const { head, total } = await newest();
@@ -117,7 +118,7 @@ export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pa
   async function fresh() {
     if (!running && now() - tried >= rest) {
       tried = now();
-      running = refresh().catch(() => undefined).finally(() => { running = undefined; });
+      running = refresh().catch(note).finally(() => { running = undefined; });
       // Some hosts freeze us once we answer. This asks for time to finish.
       keep?.(running);
     }
