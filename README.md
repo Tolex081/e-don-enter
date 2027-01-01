@@ -67,5 +67,5 @@ The `test/walkthrough*.mjs` files drive the app in Chrome, one phone for each pe
 
 It runs on Vercel with a [Turso](https://turso.tech) database, which holds the sealed messages and the public payment list.
 Import the repository, connect a Turso database so that `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set, and deploy.
-Once a day Vercel asks the site to catch up with BNB Chain. After a long quiet spell the first phone may say "Can't check right now"
-until it has caught up. Exchange rates are by [Exchange Rate API](https://www.exchangerate-api.com).
+A GitHub timer (`.github/workflows/keep-awake.yml`) wakes the site about every 30 minutes so it stays caught up with BNB Chain,
+and Vercel does the same once a day. If both miss, the first phone may say "Can't check right now" until the site has caught up. Exchange rates are by [Exchange Rate API](https://www.exchangerate-api.com).

@@ -1,0 +1,24 @@
+# Wakes the site so its copy of BNB Chain never falls more than about an hour behind.
+# It only opens a public page. It needs no passwords and can change nothing.
+name: Keep the site awake
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: keep-awake
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Ask the site to catch up with BNB Chain
+        run: |
+          for try in $(seq 1 12); do
+            # A huge block number means the answer is short: only how far the site has read.
+            answer=$(curl -sS --max-time 25 "https://e-don-enter.vercel.app/api/notes?after=999999999999" || true)
+            echo "$answer" | head -c 200; echo
+            if echo "$answer" | grep -qE '"age":[0-9]+'; then echo "The site is awake and up to date."; exit 0; fi
+            sleep 10
+          done
+          echo "The site has not caught up yet."; exit 1
