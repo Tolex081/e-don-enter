@@ -21,6 +21,12 @@ While a sale is waiting, the umbrella's edge is many colours. When there is an a
 Each person's coloured top is printed like market cloth, in a slightly darker shade of its own colour, so words stay easy to read:
 rings for the owner, diamonds for the attendant, leaves for the customer (`src/ui/cloth-*.svg`, drawn for this app).
 
+## Home page
+
+The umbrella opens over three phones, and the visitor plays the customer: press Pay, and the attendant's phone turns green while
+the owner's total stays out of the attendant's sight. Then the problem, how a sale goes (three umbrella panels), the wallet
+comparison, what AnomaPay does, and a way in. Amounts are examples and it says so.
+
 ## Parts
 
 - **Keypad:** three umbrella panels (orange, sun, turquoise) with dark numbers. A real keyboard works too.
@@ -30,7 +36,7 @@ rings for the owner, diamonds for the attendant, leaves for the customer (`src/u
 
 ## Type
 
-- **Ojuju** 800 for big words only: screen titles, "E Don Enter", "E don enter!". Never for amounts or anything small.
+- **Ojuju** 800 for big words only: screen titles, the home page's section headings, "E Don Enter", "E don enter!". Never for amounts or anything small.
 - **Atkinson Hyperlegible Next** for everything else, including every amount.
 
 ## Logo

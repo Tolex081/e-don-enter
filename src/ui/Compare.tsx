@@ -12,22 +12,20 @@ const rows = [
 
 const sides = [["plain", "Ordinary wallet"], ["ours", "E Don Enter"]] as const;
 
-export function Compare() {
+/** The switch and the list, used here and on the home page. */
+export function Covered({ onSide }: { onSide?: (covered: boolean) => void }) {
   const [side, setSide] = useState<"plain" | "ours">("plain");
   const covered = side === "ours";
   return (
-    <>
-      <TopBar title="What can your attendant see?" back="#/" />
-      <div className="page">
-        <p className="lead">A customer pays your shop 25 USDT, and your attendant checks if it entered.</p>
+    <div className="switch">
         <fieldset className="choice">
           <legend>The customer paid with</legend>
           {sides.map(([id, text]) => (
-            <label key={id}><input type="radio" name="side" checked={side === id} onChange={() => setSide(id)} /><span>{text}</span></label>
+            <label key={id}><input type="radio" name="side" checked={side === id} onChange={() => { setSide(id); onSide?.(id === "ours"); }} /><span>{text}</span></label>
           ))}
         </fieldset>
         <section className="compare" aria-live="polite">
-          <h2>{covered ? "Your attendant sees one thing" : "Your attendant sees everything"}</h2>
+          <h3>{covered ? "Your attendant sees one thing" : "Your attendant sees everything"}</h3>
           <dl className={covered ? "leaks covered" : "leaks"}>
             {rows.map(r => {
               const hidden = covered && !r.open;
@@ -42,6 +40,18 @@ export function Compare() {
           </dl>
           <p className="muted">These figures are examples.</p>
         </section>
+    </div>
+  );
+}
+
+export function Compare() {
+  const [covered, setCovered] = useState(false);
+  return (
+    <>
+      <TopBar title="What can your attendant see?" back="#/" />
+      <div className="page">
+        <p className="lead">A customer pays your shop 25 USDT, and your attendant checks if it entered.</p>
+        <Covered onSide={setCovered} />
         <p>{covered
           ? "The public can't see who was paid or how much either. AnomaPay seals those details, and your attendant's phone can only open the sales it makes."
           : "So can anyone else with the shop's address: other customers, competitors, strangers. Ordinary payments on BNB Chain stay public for good."}</p>
