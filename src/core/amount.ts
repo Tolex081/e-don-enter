@@ -3,7 +3,7 @@ const MAX_WHOLE = 1_000_000n;
 export type Parsed = { ok: true; units: bigint } | { ok: false; error: string };
 
 /** Reads what a person typed. Never goes through a floating-point number. */
-export function parseAmount(text: string, decimals: number): Parsed {
+export function parseAmount(text: string, decimals: number, maxWhole = MAX_WHOLE): Parsed {
   const t = text.trim();
   if (!t) return { ok: false, error: "Type the amount first." };
   // Commas are allowed only as thousands separators, so "12,5" is never read as 125.
@@ -13,7 +13,7 @@ export function parseAmount(text: string, decimals: number): Parsed {
   if (cents.length > 2) return { ok: false, error: "Use at most 2 digits after the point." };
   const units = BigInt(whole || "0") * 10n ** BigInt(decimals) + BigInt(cents.padEnd(decimals, "0"));
   if (units === 0n) return { ok: false, error: "The amount must be more than 0." };
-  if (units > MAX_WHOLE * 10n ** BigInt(decimals)) return { ok: false, error: "That amount is too large." };
+  if (units > maxWhole * 10n ** BigInt(decimals)) return { ok: false, error: "That amount is too large." };
   return { ok: true, units };
 }
 

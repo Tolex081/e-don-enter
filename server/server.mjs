@@ -12,9 +12,9 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 // One list of safety rules for both this server and Vercel.
 const safety = Object.fromEntries(JSON.parse(readFileSync(join(here, "../vercel.json"), "utf8")).headers[0].headers.map(h => [h.key, h.value]));
 
-export async function startServer({ port = 0, host = "127.0.0.1", file, dist = join(here, "../dist"), perMinute, trustProxy = false, readers } = {}) {
+export async function startServer({ port = 0, host = "127.0.0.1", file, dist = join(here, "../dist"), perMinute, trustProxy = false, readers, getRates } = {}) {
   const db = await openDb({ url: file ? pathToFileURL(file).href : ":memory:" });
-  const api = createApi({ db, perMinute, readers });
+  const api = createApi({ db, perMinute, readers, getRates });
 
   const reply = (res, status, body) => {
     res.writeHead(status, { ...safety, "content-type": "application/json", "cache-control": "no-store" });
@@ -54,7 +54,7 @@ export async function startServer({ port = 0, host = "127.0.0.1", file, dist = j
 
   const server = createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0];
-    const name = /^\/api\/(send|read|notes)$/.exec(path)?.[1];
+    const name = /^\/api\/(send|read|notes|rates)$/.exec(path)?.[1];
     Promise.resolve().then(() => (name ? ask(req, res, name) : page(req, res, path)))
       .catch(() => { if (!res.headersSent) reply(res, 500, { error: "Something went wrong" }); });
   });

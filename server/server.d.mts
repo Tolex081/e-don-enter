@@ -7,5 +7,6 @@ export type Reader = {
 };
 export function startServer(options?: {
   port?: number; host?: string; file?: string; dist?: string; perMinute?: number; trustProxy?: boolean;
+  getRates?: () => Promise<{ at: number; rates: Record<string, number> }>;
   readers?: { near: Reader; deep: Reader[]; start?: { block: number; count: number }; rest?: number; pause?: number; now?: () => number };
 }): Promise<{ url: string; port: number; db: Client; close(): Promise<void> }>;

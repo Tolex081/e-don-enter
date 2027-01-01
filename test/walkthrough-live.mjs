@@ -2,10 +2,16 @@
 // Run: npm run build && node test/walkthrough-live.mjs [screenshots folder]
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { publicReaders } from "../server/chain.mjs";
 import { startServer } from "../server/server.mjs";
 const shots = process.argv[2], ok = t => console.log("PASS", t);
 // Set SITE=https://... to use a site that is already online instead.
-const server = process.env.SITE ? null : await startServer({ perMinute: 5000 });
+// Our own copy starts a few thousand blocks back, with AnomaPay's own count there, so this stays quick as the chain grows.
+const recent = async () => {
+  const readers = publicReaders(), block = (await readers.near.head()).block - 3000;
+  return { ...readers, start: { block, count: await readers.near.count(block) } };
+};
+const server = process.env.SITE ? null : await startServer({ perMinute: 5000, readers: await recent() });
 const base = server?.url ?? new URL(process.env.SITE).href; // 127.0.0.1 counts as secure, like https.
 const browser = await chromium.launch({ channel: "chrome" });
 const problems = [];
@@ -55,7 +61,11 @@ try {
   await cust.goto(`${base}#/pay/${address}/USDT/1250000000000000000/${Date.now() + 9e5}/Ade%20Phones`);
   const link = await cust.getByRole("link", { name: /with AnomaPay/ }).getAttribute("href");
   await fits(cust); await shot(cust, "34-pay");
-  await cust.goto(link, { waitUntil: "domcontentloaded", timeout: 45_000 }); await cust.getByText("Pay the requested amount").waitFor({ timeout: 25_000 });
+  await cust.goto(link, { waitUntil: "domcontentloaded", timeout: 45_000 }); 
+  await cust.getByText("Pay the requested amount").waitFor({ timeout: 25_000 }).catch(async () => {
+    await shot(cust, "35-anomapay");
+    throw new Error(`AnomaPay's page did not show the request. It says: ${(await cust.locator("body").innerText()).slice(0, 400)}`);
+  });
   const text = await cust.locator("body").innerText(); assert.match(text, /BNB Chain/); assert.match(text, /USDT/);
   await cust.waitForTimeout(1500); await shot(cust, "35-anomapay");
   ok(`AnomaPay's real app opens the request for sale ${index}: ${text.replace(/\s+/g, " ").slice(0, 110)}`);

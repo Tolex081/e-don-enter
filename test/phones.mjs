@@ -8,7 +8,7 @@ import { startServer } from "../server/server.mjs";
 
 /** Set SITE=https://... to use a site that is already online instead. */
 export async function phones(shots) {
-  const server = process.env.SITE ? null : await startServer({ perMinute: 5000 });
+  const server = process.env.SITE ? null : await startServer({ perMinute: 5000, getRates: async () => ({ at: Date.now(), rates: { NGN: 1388.94, GHS: 15.33 } }) });
   const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP shop.test 127.0.0.1"] });
   const origin = process.env.SITE ? new URL(process.env.SITE).href : `http://shop.test:${server.port}/`, base = `${origin}demo/`;
   const problems = [], outside = new Set();
@@ -17,6 +17,7 @@ export async function phones(shots) {
     async phone(viewport = { width: 390, height: 844 }) {
       const ctx = await browser.newContext({ viewport });
       ctx.on("request", r => { if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) outside.add(r.url()); });
+      if (!process.env.SITE) ctx.setDefaultTimeout(15_000);
       const p = await ctx.newPage();
       p.on("pageerror", e => problems.push(e.message));
       p.on("console", m => { if (m.type() === "error" && !/ERR_INTERNET_DISCONNECTED/.test(m.text())) problems.push(m.text()); });

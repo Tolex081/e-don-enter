@@ -2,7 +2,8 @@
 import { mailboxKey, newMasterSecret, watchSlot } from "./core/keys";
 import { newWordSecret } from "./core/words";
 import { LIVE } from "./mode";
-import { foldSales, foldSlots, readMsg, slotsMsg, type Msg, type Sale } from "./core/sync";
+import type { Price, Pricing } from "./core/price";
+import { foldPricing, foldSales, foldSlots, readMsg, slotsMsg, type Msg, type Sale } from "./core/sync";
 import type { Symbol } from "./core/tokens";
 import { paymentSource } from "./pay";
 import { channelOf, newId, poll, post, seal, unseal } from "./pay/relay";
@@ -51,6 +52,7 @@ function giveBatch(owner: Owner, a: Attendant) {
 export function addAttendant(name: string, owner = load("ede2:owner")!) {
   const blank: Attendant = { id: newId(), name, from: [], key: mailboxKey(owner.master, owner.attendants.length), sales: [] };
   queue(blank.key, { t: "hello", shop: owner.shop, name });
+  if (owner.pricing) queue(blank.key, { t: "pricing", ...owner.pricing });
   const added = giveBatch(owner, blank);
   save("ede2:owner", { ...owner, nextIndex: owner.nextIndex + BATCH, attendants: [...owner.attendants, added] });
   void flush();
@@ -65,20 +67,29 @@ export const createShop = (shop: string, attendant: string) =>
  */
 export async function restoreShop(master: `0x${string}`) {
   const attendants: Attendant[] = [];
-  let shop = "My shop";
+  let shop = "My shop", pricing: Pricing | undefined;
   for (let n = 0; ; n++) {
     const key = mailboxKey(master, n);
     const [msgs = []] = await receive([key]);
     const hello = msgs.find(m => m.t === "hello");
     if (!hello) break;
     shop = hello.shop;
+    pricing = foldPricing(msgs);
     const from = foldSlots(msgs).map(s => s.index).filter(i => i % BATCH === 1);
     attendants.push({ id: newId(), name: hello.name, from, key, sales: [] });
   }
   if (attendants.length === 0)
     attendants.push({ id: newId(), name: "Earlier sales", from: [0, 1, 2, 3, 4].map(i => i * BATCH + 1), key: mailboxKey(master, 0), sales: [] });
   const nextIndex = Math.max(1 - BATCH, ...attendants.flatMap(a => a.from)) + BATCH;
-  save("ede2:owner", { shop, master, nextIndex, attendants, saved: true });
+  save("ede2:owner", { shop, master, nextIndex, attendants, saved: true, ...(pricing && { pricing }) });
+}
+
+/** Sets the shop's currency on this phone and on every attendant's. */
+export function setPricing(pricing?: Pricing) {
+  const { pricing: _, ...owner } = load("ede2:owner")!;
+  save("ede2:owner", { ...owner, ...(pricing && { pricing }) });
+  for (const a of owner.attendants) queue(a.key, { t: "pricing", ...pricing });
+  void flush();
 }
 
 export function topUp(id: string) {
@@ -126,7 +137,8 @@ export async function syncStaff() {
   const sales = foldSales(staff.sales, msgs);
   const used = new Set(sales.filter(s => s.id !== staff.current).map(s => s.index));
   const known = new Map([...foldSlots(msgs), ...staff.slots].map(s => [s.index, s]));
-  save("ede2:staff", { ...staff, sales, slots: [...known.values()].filter(s => !used.has(s.index)).sort((a, b) => a.index - b.index) });
+  const { pricing: _, ...rest } = staff, pricing = foldPricing(msgs);
+  save("ede2:staff", { ...rest, ...(pricing && { pricing }), sales, slots: [...known.values()].filter(s => !used.has(s.index)).sort((a, b) => a.index - b.index) });
 }
 
 export const freeSlots = (staff: Staff) => {
@@ -139,7 +151,7 @@ export const freeSlots = (staff: Staff) => {
  * relay's order decides who got the address first; otherwise one payment could turn both green.
  * Returns null when no clean addresses are left. Throws if the relay cannot be reached.
  */
-export async function claimSale(amount: bigint, symbol: Symbol): Promise<Sale | null> {
+export async function claimSale(amount: bigint, symbol: Symbol, price?: Price): Promise<Sale | null> {
   for (let tries = 0; tries < 10; tries++) {
     await syncStaff();
     const staff = load("ede2:staff")!;
@@ -149,7 +161,7 @@ export async function claimSale(amount: bigint, symbol: Symbol): Promise<Sale | 
     const slot = free.find((_, i) => paid[i]?.length === 0);
     if (!slot) return null;
     const id = newId();
-    await send(staff.key, { t: "sale", id, index: slot.index, amount: amount.toString(), symbol, createdAt: Date.now() });
+    await send(staff.key, { t: "sale", id, index: slot.index, amount: amount.toString(), symbol, createdAt: Date.now(), ...(price && { price }) });
     const [msgs = []] = await receive([staff.key]);
     const now = load("ede2:staff")!;
     const sales = foldSales(now.sales, msgs);

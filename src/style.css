@@ -70,6 +70,10 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 input::placeholder { color: #666b8c; }
 .amount:not([type="radio"]) { font-size: 3.25rem; font-weight: 750; line-height: 1; padding-block: 0.9rem; letter-spacing: -0.02em; }
 .error { color: var(--bad); }
+.worth { display: grid; gap: 0.25rem; margin-top: -1rem; }
+.worth .quiet { justify-self: start; padding-inline: 0; }
+select { font: inherit; color: inherit; width: 100%; min-height: 3.25rem; padding: 0.5rem 0.9rem; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
+.prices { display: grid; gap: 0.9rem; }
 .choice { border: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
 .choice legend { font-weight: 650; padding: 0 0 0.4rem; }
 .choice label { position: relative; }

@@ -1,1 +1,1 @@
-export function answer(name: "send" | "read" | "notes", request: Request): Promise<Response>;
+export function answer(name: "send" | "read" | "notes" | "rates", request: Request): Promise<Response>;

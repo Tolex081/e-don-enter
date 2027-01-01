@@ -5,7 +5,9 @@ import { createUserKeyring, decodePayAddress, encodePayAddress, extractUserPubli
 import { toHex } from "@anomaorg/anoma-app-sdk/primitives";
 import bs58 from "bs58";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { chainTables, createChain } from "../server/chain.mjs";
 import { createApi } from "../server/core.mjs";
+import { openDb } from "../server/db.mjs";
 import { answer } from "../server/online.mjs";
 import { startServer, type Log, type Reader } from "../server/server.mjs";
 import { mailboxKey, ownerSlot, saleKeyring, saleSeed, watchSlot } from "../src/core/keys";
@@ -124,6 +126,26 @@ it("catches up after a long time away, and does not search when nothing is new",
   chain.block += 90_000;
   expect(await amounts()).toEqual([5n]);
   expect(chain.asked).toBeLessThan(25);
+});
+
+it("keeps what it has read when the host stops it halfway, and carries on from there", async () => {
+  for (let n = 1; n <= 6; n++) { mine([sealed(watchSlot(master, n).address, BigInt(n))]); chain.block += 5000; }
+  const db = await openDb({ url: ":memory:" });
+  await db.batch(chainTables(START), "write");
+  let left = 12; // Only this many searches before the host gives up, each time it wakes us.
+  const tired: Reader = { ...reader(() => false), logs: async (a, b) => { if (left-- <= 0) throw new Error("frozen"); return reader(() => false).logs(a, b); } };
+  const reached: number[] = [];
+  for (let wake = 0; wake < 6; wake++) {
+    left = 12;
+    let kept: Promise<unknown> | undefined;
+    const copy = createChain({ db, near: tired, deep: [tired], rest: 0, pause: 0, keep: work => { kept = work; } });
+    await copy.fresh();
+    expect(kept, "the host must be asked for time to finish").toBeInstanceOf(Promise);
+    reached.push((await copy.after(0)).upTo);
+  }
+  expect(reached[1]).toBeGreaterThan(reached[0]!);
+  expect(reached.at(-1)).toBe(chain.block);
+  expect((await db.execute("SELECT blob FROM chain_rows WHERE blob IS NOT NULL")).rows).toHaveLength(6);
 });
 
 it("shows the owner, but not the attendant, when money has been collected", async () => {

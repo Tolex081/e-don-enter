@@ -2,6 +2,7 @@
 // It cannot read the messages: the keys are only in the links the phones share.
 // It can see internet addresses, times, and how many messages each mailbox gets.
 import { createChain, chainTables, publicReaders } from "./chain.mjs";
+import { createRates, ratesTable } from "./rates.mjs";
 
 export const MAX_BODY = 64 * 1024;
 const MAX_BLOB = 12 * 1024, MAX_CHANNELS = 1000, MAX_PER_CHANNEL = 2000, MAX_TOTAL = 200_000;
@@ -9,13 +10,15 @@ const KEEP_MS = 30 * 24 * 3600_000, PER_MINUTE = 600, PAGE = 500;
 const isChannel = c => typeof c === "string" && /^[0-9a-f]{64}$/.test(c);
 const reply = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 
-export function createApi({ db, readers = publicReaders(), perMinute = PER_MINUTE }) {
-  const chain = createChain({ db, ...readers });
+export function createApi({ db, readers = publicReaders(), perMinute = PER_MINUTE, getRates, keep }) {
+  const chain = createChain({ db, ...readers, keep });
+  const todaysRates = createRates({ db, getRates });
   let ready;
   const setUp = () => ready ??= db.batch([
     "CREATE TABLE IF NOT EXISTS mail (seq INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, at INTEGER NOT NULL, blob TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS mail_channel ON mail (channel, seq)",
     { sql: "DELETE FROM mail WHERE at < ?", args: [Date.now() - KEEP_MS] },
+    ratesTable,
     ...chainTables(readers.start),
   ], "write").catch(e => { ready = undefined; throw e; });
 
@@ -60,10 +63,14 @@ export function createApi({ db, readers = publicReaders(), perMinute = PER_MINUT
 
   return {
     async handle(name, request, ip) {
-      const method = name === "notes" ? "GET" : "POST";
+      const method = name === "notes" || name === "rates" ? "GET" : "POST";
       if (request.method !== method) return reply(405, { error: `Use ${method}` });
       if (tooMany(ip)) return reply(429, { error: "Too many requests" });
       if (name === "notes") { await setUp(); return notes(request); }
+      if (name === "rates") {
+        await setUp();
+        try { return reply(200, await todaysRates()); } catch { return reply(503, { error: "No rates right now" }); }
+      }
       let data;
       try {
         const text = await request.text();

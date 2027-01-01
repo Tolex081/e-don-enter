@@ -9,8 +9,10 @@ import { paymentSource } from "../pay";
 import { demoGatherFee } from "../pay/demo";
 import { addAttendant, createShop, syncOwner, topUp } from "../shop";
 import { BATCH, expectedOf, indexesOf, load, LOW, save, unusedCount, useStored, type Attendant, type Owner } from "../store";
+import { showPrice } from "../core/price";
 import { Collect, type Loose } from "./Collect";
 import { Badge, Field, money, Qr, TopBar, useRepeat } from "./parts";
+import { Prices } from "./Prices";
 import { Restore, SaveWords } from "./Words";
 
 const symbols = Object.keys(TOKENS) as Symbol[];
@@ -118,6 +120,7 @@ function Shop({ owner }: { owner: Owner }) {
           <ul className="list">{owner.attendants.map((a, n) => <AttendantRow key={a.id} a={a} n={n} left={unusedCount(a, i => !!payments?.get(i)?.length)} />)}</ul>
           <AddAttendant />
         </section>
+        <Prices pricing={owner.pricing} />
       </div>
     </>
   );
@@ -192,7 +195,7 @@ function SaleRow({ row }: { row: Row }) {
   return (
     <li className="sale-row">
       <Badge name={row.who} n={row.n} />
-      <span className="what"><strong>{title}</strong>
+      <span className="what"><strong>{title}{row.sale?.price && ` (${showPrice(row.sale.price)})`}</strong>
         <span className="muted">{row.who}, {new Date(row.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span>
       <span className={`tag ${d.tone}`}>{d.text}</span>
     </li>

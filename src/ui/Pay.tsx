@@ -4,6 +4,7 @@ import { LIVE } from "../mode";
 import { payLink } from "../pay/anomapay";
 import { demoSender, OUTCOME_KEY, type DemoOutcome } from "../pay/demo";
 import type { PayResult, PayStage } from "../pay/source";
+import { showPrice } from "../core/price";
 import { load, save } from "../store";
 import { Confirm, Icon, money, TopBar } from "./parts";
 
@@ -49,7 +50,8 @@ function Pay({ request }: { request: PayRequest }) {
 
   const failed = step.at === "done" ? step.result : undefined;
   return (
-    <><TopBar title={`Pay ${request.shop}`}><p className="total">{price}</p></TopBar>
+    <><TopBar title={`Pay ${request.shop}`}><p className="total">{price}</p>
+      {request.price && <p className="lead">This is {showPrice(request.price)} at the shop's rate.</p>}</TopBar>
     <div className="page">
       {failed && (
         <p className="note" role="alert">{failed === "declined"

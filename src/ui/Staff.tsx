@@ -3,6 +3,7 @@ import { parseAmount } from "../core/amount";
 import { checkSale, type Check } from "../core/check";
 import type { WatchSlot } from "../core/keys";
 import { encodeRequest, QR_LIFE_MS } from "../core/request";
+import { CURRENCIES, parseRate, rateNow, showPrice, todaysRates, toToken, type Price, type Rates } from "../core/price";
 import type { Sale } from "../core/sync";
 import { TOKENS, type Symbol } from "../core/tokens";
 import { LIVE } from "../mode";
@@ -82,15 +83,41 @@ function NewSale({ staff }: { staff: Staff }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const free = freeSlots(staff);
+  const { pricing } = staff;
+  const [inToken, setInToken] = useState(false);
+  const [today, setToday] = useState<Rates>();
+  const [noRate, setNoRate] = useState(false);
+  const local = !!pricing && !inToken;
+  useRepeat(async () => {
+    if (!pricing || pricing.rate) return;
+    await todaysRates().then(r => { setToday(r); setNoRate(false); }, () => { setToday(undefined); setNoRate(true); });
+  }, noRate || (pricing && !pricing.rate && !today) ? 5000 : 30 * 60_000);
+  const rate = pricing ? rateNow(pricing, today) : null;
+
+  /** What was typed, worked out in the coin the customer will pay with. */
+  const read = (): { error: string } | { units: bigint; price?: Price } => {
+    const { decimals } = TOKENS[symbol];
+    if (!local) {
+      const typed = parseAmount(text, decimals);
+      return typed.ok ? { units: typed.units } : typed;
+    }
+    const typed = parseAmount(text, 2, 10_000_000_000n), per = rate && parseRate(rate);
+    if (!typed.ok) return typed;
+    if (!per) return { error: `There is no rate right now. Type the amount in ${symbol} instead.` };
+    const units = toToken(typed.units, per, decimals);
+    if (units > 1_000_000n * 10n ** BigInt(decimals)) return { error: "That amount is too large." };
+    return { units, price: { code: pricing.code, amount: typed.units.toString() } };
+  };
+  const now = local && text.trim() ? read() : undefined;
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const parsed = parseAmount(text, TOKENS[symbol].decimals);
-    if (!parsed.ok) return setError(parsed.error);
+    const parsed = read();
+    if ("error" in parsed) return setError(parsed.error);
     setBusy(true);
     try {
-      if (!(await claimSale(parsed.units, symbol))) setError("Your private addresses are finished. Ask the owner to add more.");
+      if (!(await claimSale(parsed.units, symbol, parsed.price))) setError("Your private addresses are finished. Ask the owner to add more.");
     } catch {
       setError("Can't start a sale right now. Check your internet, then try again.");
     }
@@ -105,10 +132,20 @@ function NewSale({ staff }: { staff: Staff }) {
           <p className="lead">You can't start a sale because your private addresses are finished. Ask the owner to add more. They will show here by themselves.</p>
         ) : (
           <>
-            <Field label="How much is the customer paying?" error={error}>
+            <Field label={local ? `How much is the customer paying, in ${CURRENCIES[pricing.code]}?` : "How much is the customer paying?"} error={error}>
               <input className="amount" inputMode="decimal" autoComplete="off" placeholder="0" autoFocus value={text}
                 aria-invalid={!!error} onChange={e => { setText(e.target.value); setError(undefined); }} />
             </Field>
+            {pricing && (
+              <div className="worth">
+                {local && <p role="status">{now && "units" in now
+                  ? <><strong>{money(now.units, symbol)}</strong> at {showRate(pricing.code, rate!)}</>
+                  : rate ? <>1 {symbol} is {showRate(pricing.code, rate)}{pricing.rate ? ", the owner's rate" : ", today's rate"}</>
+                  : noRate ? "Can't get today's rate. You can still type the amount in " + symbol + "." : "Getting today's rate…"}</p>}
+                <button type="button" className="quiet" onClick={() => { setInToken(!inToken); setText(""); setError(undefined); }}>
+                  {local ? `Type it in ${symbol} instead` : `Type it in ${CURRENCIES[pricing.code]} instead`}</button>
+              </div>
+            )}
             <fieldset className="choice">
               <legend>Paid in</legend>
               {(Object.keys(TOKENS) as Symbol[]).map(s => (
@@ -125,6 +162,8 @@ function NewSale({ staff }: { staff: Staff }) {
     </>
   );
 }
+
+const showRate = (code: string, rate: string) => showPrice({ code, amount: (parseRate(rate)! / 10_000n).toString() });
 
 function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: string }) {
   const expected = useMemo(() => expectedOf(sale), [sale]);
@@ -163,9 +202,9 @@ function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: str
     return () => window.clearInterval(t);
   }, []);
   const link = window.location.origin + window.location.pathname
-    + encodeRequest({ address: slot.address, symbol: sale.symbol, due, expires: issued + QR_LIFE_MS, shop });
+    + encodeRequest({ address: slot.address, symbol: sale.symbol, due, expires: issued + QR_LIFE_MS, shop, ...(due === expected.amount && sale.price && { price: sale.price }) });
 
-  const price = money(expected.amount, sale.symbol);
+  const price = money(expected.amount, sale.symbol) + (sale.price ? ` (${showPrice(sale.price)})` : "");
   const says = {
     waiting: { icon: null, big: "Has it entered?", small: `Waiting for ${price}. Don't release the goods yet.` },
     offline: { icon: "offline" as const, big: "Can't check right now", small: "Check your internet. Don't release the goods yet." },

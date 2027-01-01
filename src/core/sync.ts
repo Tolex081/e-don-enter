@@ -1,16 +1,19 @@
 import { packSlots, unpackSlots, type WatchSlot } from "./keys";
+import { isCurrency, parseRate, type Price, type Pricing } from "./price";
 import { TOKENS, type Symbol } from "./tokens";
 
 /** What an owner's phone and an attendant's phone tell each other, always sealed. */
 export type Msg =
   | { t: "hello"; shop: string; name: string }
   | { t: "slots"; packed: string }
-  | { t: "sale"; id: string; index: number; amount: string; symbol: Symbol; createdAt: number }
+  /** The shop's own currency. No code means the shop prices in USDT. The newest message counts. */
+  | { t: "pricing"; code?: string; rate?: string }
+  | { t: "sale"; id: string; index: number; amount: string; symbol: Symbol; createdAt: number; price?: Price }
   /** `seen` is how much had entered when the attendant closed the sale. */
   | { t: "close"; id: string; paid: boolean; seen: string };
 
 export type Sale = {
-  id: string; index: number; amount: string; symbol: Symbol; createdAt: number;
+  id: string; index: number; amount: string; symbol: Symbol; createdAt: number; price?: Price;
   closed?: { paid: boolean; seen: string };
 };
 
@@ -23,12 +26,26 @@ export function readMsg(raw: unknown): Msg | null {
   const m = raw as Record<string, unknown>;
   if (m.t === "hello" && text(m.shop, 40) && text(m.name, 40)) return { t: "hello", shop: m.shop, name: m.name };
   if (m.t === "slots" && text(m.packed, 12_000)) return { t: "slots", packed: m.packed };
+  if (m.t === "pricing" && m.code === undefined) return { t: "pricing" };
+  if (m.t === "pricing" && isCurrency(m.code) && (m.rate === undefined || (text(m.rate, 20) && parseRate(m.rate))))
+    return { t: "pricing", code: m.code, ...(typeof m.rate === "string" && { rate: m.rate }) };
   if (m.t === "sale" && text(m.id, 64) && Number.isSafeInteger(m.index) && units(m.amount) && m.amount !== "0"
     && typeof m.symbol === "string" && Object.hasOwn(TOKENS, m.symbol) && Number.isSafeInteger(m.createdAt))
-    return { t: "sale", id: m.id, index: m.index as number, amount: m.amount, symbol: m.symbol as Symbol, createdAt: m.createdAt as number };
+    return { t: "sale", id: m.id, index: m.index as number, amount: m.amount, symbol: m.symbol as Symbol, createdAt: m.createdAt as number, ...readPrice(m.price) };
   if (m.t === "close" && text(m.id, 64) && typeof m.paid === "boolean" && units(m.seen))
     return { t: "close", id: m.id, paid: m.paid, seen: m.seen };
   return null;
+}
+
+/** The price in the shop's money is only a note beside the sale. A bad one is dropped, and the sale stays. */
+function readPrice(raw: unknown): { price?: Price } {
+  const p = raw as Price | undefined;
+  return p && typeof p === "object" && isCurrency(p.code) && units(p.amount) && p.amount !== "0" ? { price: { code: p.code, amount: p.amount } } : {};
+}
+
+export function foldPricing(msgs: Msg[]): Pricing | undefined {
+  const last = msgs.findLast(m => m.t === "pricing");
+  return last?.code ? { code: last.code, ...(last.rate && { rate: last.rate }) } : undefined;
 }
 
 /**

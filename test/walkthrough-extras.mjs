@@ -21,8 +21,47 @@ try {
   ok("comparison shows what an ordinary wallet gives away, then hides all but the sale");
 
   const shop = await openShop(t);
+  const { owner, staff } = shop;
+  await owner.goto(t.base + "#/owner");
+  await owner.getByLabel("My prices are in").selectOption("NGN");
+  await owner.getByText("1 USDT is about ₦1,388.94").waitFor();
+  await shot(owner, "52-prices");
+  await press(owner, "Save prices");
+  const naira = staff.getByLabel("How much is the customer paying, in Nigerian naira?");
+  await naira.fill("15000");
+  await staff.getByText("10.80 USDT").waitFor();
+  await shot(staff, "53-naira");
+  await press(staff, "Show QR code");
+  await staff.getByText("Waiting for 10.80 USDT (₦15,000)").waitFor();
+  const customer = await t.phone();
+  await customer.goto(await t.scan(staff));
+  await customer.getByText("This is ₦15,000 at the shop's rate.").waitFor();
+  await shot(customer, "54-naira-customer");
+  await press(staff, "Pay 10.80 USDT");
+  await staff.getByText("10.80 USDT (₦15,000) entered").waitFor();
+  await shot(staff, "55-naira-paid");
+  await owner.getByText("10.80 USDT (₦15,000)").waitFor();
+  await press(staff, "New sale");
+  await press(staff, "Type it in USDT instead");
+  await shop.start("25");
+  await staff.getByText("Waiting for 25 USDT. ").waitFor();
+  await press(staff, "Pay 25 USDT");
+  await staff.getByText("E don enter!").waitFor();
+  await press(staff, "New sale");
+  ok("priced in naira, paid in USDT, and everyone sees both amounts");
+
+  await owner.getByLabel("My own rate").check();
+  await owner.getByLabel("1 USDT in Nigerian naira").fill("1,500");
+  await press(owner, "Save prices");
+  await staff.getByText("₦1,500, the owner's rate").waitFor();
+  await naira.fill("15000");
+  await staff.getByText("10 USDT", { exact: true }).waitFor();
+  await owner.getByLabel("My prices are in").selectOption("");
+  await press(owner, "Save prices");
+  await staff.getByLabel("How much is the customer paying?", { exact: true }).waitFor();
+  ok("owner's own rate and switching the currency off both reach the attendant");
   // NEXT
 
-  await t.fits({ visitor, owner: shop.owner, staff: shop.staff });
+  await t.fits({ visitor, owner, staff, customer });
   t.clean();
 } finally { await t.stop(); }

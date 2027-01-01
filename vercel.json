@@ -1,6 +1,7 @@
 {
   "framework": "vite",
   "regions": ["dub1"],
+  "crons": [{ "path": "/api/notes", "schedule": "0 5 * * *" }],
   "headers": [
     {
       "source": "/(.*)",

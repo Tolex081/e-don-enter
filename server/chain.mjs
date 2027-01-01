@@ -7,7 +7,7 @@ const ADAPTER = "0x96F77C57a9fD3C3bD9fa249dEd3D81335BFD053b";
 const OFFICIAL = "0xbcab4a348e091a47923a602d09d79077ff8a31f227355c9acdf628b6900db9f3";
 /** Where reading begins, and AnomaPay's own count of notes at that block. Shops are newer than this. */
 const START = { block: 142_589_377, count: 12_019 };
-const STEP = 1000, SEGMENT = 20_000, RECENT = 5000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
+const STEP = 1000, LEAP = 20_000, PIECE = 5000, RECENT = 5000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
 const abi = parseAbi([
   "function commitmentCount() view returns (uint256)",
   "event ActionExecuted(bytes32 actionTreeRoot, bytes32[] nullifiers, bytes32[] consumedLogicRefs, bytes32[] commitments, bytes32[] createdLogicRefs)",
@@ -57,7 +57,7 @@ export const chainTables = (start = START) => [
 /** `at` is the time of the block we have read up to, or null while we are still catching up. */
 const UPTO = "SELECT block, count, at FROM chain_upto", ROWS = "SELECT block, tag, blob, tx, at FROM chain_rows";
 
-export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pause = 150 }) {
+export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pause = 150, keep }) {
   /** Tries each service in turn until one gives as many notes as AnomaPay's contract says were made. */
   async function read(from, to, expected, recent) {
     for (const r of recent ? [near, ...deep] : deep) {
@@ -96,14 +96,17 @@ export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pa
     if (head.block < at.block) return; // This service is behind. Ask again later.
     while (at.block < head.block) {
       // Nothing new means nothing to search for, however long we were away.
-      const whole = total === at.count || head.block - at.block <= SEGMENT;
-      const to = whole ? head.block : at.block + SEGMENT;
-      const count = whole ? total : await countAt(to);
+      // Otherwise leap over quiet stretches, and read busy ones in small pieces that are each saved.
+      let to = head.block, count = total;
+      for (const size of [LEAP, PIECE]) if (count !== at.count && to > at.block + size) {
+        to = at.block + size;
+        count = await countAt(to);
+      }
       const rows = count === at.count ? [] : await read(at.block + 1, to, count - at.count, head.block - at.block <= RECENT);
       // All or nothing, so nobody is told we have read a block before its notes are saved.
       await db.batch([
         ...rows.map(r => ({ sql: "INSERT OR IGNORE INTO chain_rows (key, block, tag, blob, tx, at) VALUES (?, ?, ?, ?, ?, ?)", args: [r.key, r.block, r.tag, r.blob, r.tx, r.at] })),
-        { sql: "UPDATE chain_upto SET block = ?, count = ?, at = ? WHERE block < ?", args: [to, count, whole ? head.at : null, to] },
+        { sql: "UPDATE chain_upto SET block = ?, count = ?, at = ? WHERE block < ?", args: [to, count, to === head.block ? head.at : null, to] },
       ], "write");
       at = { block: to, count };
     }
@@ -115,6 +118,8 @@ export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pa
     if (!running && now() - tried >= rest) {
       tried = now();
       running = refresh().catch(() => undefined).finally(() => { running = undefined; });
+      // Some hosts freeze us once we answer. This asks for time to finish.
+      keep?.(running);
     }
     if (running) await Promise.race([running, wait(PATIENCE_MS)]);
   }
