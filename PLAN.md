@@ -134,12 +134,12 @@ phones on the same Wi-Fi. `npm test` checks the rules, keys and relay. `npm run 
 `node test/walkthrough-live.mjs` opens the real-money screens against the real BNB Chain and AnomaPay. It pays nothing.
 Put `SITE=https://e-don-enter.vercel.app` in front of the last two to test the live site instead.
 
-## Test results, 31 December 2026
+## Test results
 
 Run the offline test: `cd spike && node watch-only.mjs`
 
 - It uses made-up keys and a payment we encrypted ourselves. It does not prove a live payment works.
-- 75 unit tests, and 15 + 9 + 8 walkthrough steps, pass.
+- On 1 January: 85 unit tests and 47 walkthrough steps pass, 22 of those steps on the published site too (pretend money).
 - AnomaPay's counter went from 12012 to 12019 over blocks 142564210-142564419, and exactly 7 notes were in the events.
 - AnomaPay's real app opened our request and showed 1.25 USDT on BNB Chain.
 - The addresses in the SDK's example and the docs are out of date. The ones we use are in `server/chain.mjs` and

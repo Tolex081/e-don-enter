@@ -12,6 +12,7 @@ try {
   const { owner, staff, start } = await openShop(t);
   // Write down what the phone would say, instead of saying it.
   await staff.addInitScript(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
+  await staff.getByLabel("How much is the customer paying?").waitFor();
   await staff.reload();
   const said = () => staff.evaluate(() => window.__said);
   const step = text => staff.locator(".progress li", { hasText: text });
