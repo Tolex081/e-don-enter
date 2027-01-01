@@ -8,6 +8,8 @@ const OFFICIAL = "0xbcab4a348e091a47923a602d09d79077ff8a31f227355c9acdf628b6900d
 /** Where reading begins, and AnomaPay's own count of notes at that block. Shops are newer than this. */
 const START = { block: 142_589_377, count: 12_019 };
 const STEP = 500, LEAP = 20_000, PIECE = 2000, RECENT = 5000, PAGE = 1000, REST_MS = 2500, PATIENCE_MS = 7000;
+/** No single question may hold us up. Left alone, a busy service can ask to be tried again much later. */
+const LIMIT_MS = 5000, TRIES = 3;
 const abi = parseAbi([
   "function commitmentCount() view returns (uint256)",
   "event ActionExecuted(bytes32 actionTreeRoot, bytes32[] nullifiers, bytes32[] consumedLogicRefs, bytes32[] commitments, bytes32[] createdLogicRefs)",
@@ -17,7 +19,7 @@ const events = abi.filter(x => x.type === "event");
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const reader = url => {
-  const c = createPublicClient({ chain: bsc, transport: http(url, { timeout: 9000, retryCount: 2, retryDelay: 700 }) });
+  const c = createPublicClient({ chain: bsc, transport: http(url, { timeout: LIMIT_MS, retryCount: 0 }) });
   return {
     head: async () => { const b = await c.getBlock({ blockTag: "finalized" }); return { block: Number(b.number), at: Number(b.timestamp) * 1000 }; },
     count: async block => Number(await c.readContract({ address: ADAPTER, abi, functionName: "commitmentCount", blockNumber: BigInt(block) })),
@@ -60,7 +62,10 @@ const UPTO = "SELECT block, count, at FROM chain_upto", ROWS = "SELECT block, ta
 export function createChain({ db, near, deep, now = Date.now, rest = REST_MS, pause = 150, keep, log }) {
   const note = e => log?.(String(e?.details ?? e?.shortMessage ?? e?.message).slice(0, 200));
   async function first(services, ask) {
-    for (const s of services) try { return await ask(s); } catch (e) { note(e); }
+    for (let n = 1; n <= TRIES; n++) {
+      for (const s of services) try { return await ask(s); } catch (e) { note(e); }
+      if (n < TRIES) await wait(pause * 6 * n);
+    }
     throw new Error("Every service refused");
   }
 
