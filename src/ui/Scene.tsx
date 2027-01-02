@@ -53,7 +53,7 @@ export function Scene({ still }: { still: boolean }) {
           </div>
         </div></div>
         {/* The money goes one way and the goods come back the other, along the counter. */}
-        <div className="counter" aria-hidden="true"><span className="parcel"><span><Good name="bag" /></span></span></div>
+        <div className="ledge" aria-hidden="true"><span className="parcel"><span><Good name="bag" /></span></span></div>
         <div className="hang three"><div className="phone owner" data-person="owner">
           <Top who="Owner's phone">Money entered</Top>
           <div className="mini">

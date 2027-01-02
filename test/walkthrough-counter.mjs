@@ -28,13 +28,15 @@ try {
   ok("big number keys type a price, with one point only");
 
   await start("12");
-  await step("Customer scanned the code").getByText("Waiting").waitFor();
+  await step("Customer opened it").getByText("Waiting").waitFor();
   const customer = await t.phone();
   await customer.goto(await t.scan(staff));
   await customer.getByText("They also see that you opened this page").waitFor();
-  await step("Customer scanned the code").getByText("Done").waitFor();
+  await step("Customer opened it").getByText("Done").waitFor();
   await staff.getByText(/Last checked .*Waiting for 0:\d\d\./).waitFor();
   await shot(staff, "61-progress");
+  const fills = await staff.locator(".sale").boundingBox();
+  assert.deepEqual([fills.x, fills.width], [0, 390], "the answer must fill the phone from side to side");
   await customer.getByLabel("Customer says no").check();
   await press(customer, "Pay 12\u00a0USDT privately");
   await step("Customer went to pay").getByText("Done").waitFor();

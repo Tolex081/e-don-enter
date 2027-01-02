@@ -6,10 +6,12 @@ import type { Price, Pricing } from "./core/price";
 import { foldPricing, foldSales, foldSlots, readMsg, slotsMsg, type Msg, type Sale } from "./core/sync";
 import type { Symbol } from "./core/tokens";
 import { paymentSource } from "./pay";
+import { keyFor, type Hint } from "./pay/hints";
 import { channelOf, newId, poll, post, seal, unseal } from "./pay/relay";
 import { BATCH, indexesOf, load, save, type Attendant, type Owner, type Staff } from "./store";
 
-const send = (key: string, msg: Msg) => post(channelOf(key), seal(key, msg));
+type Letter = Msg | { hint: Hint };
+const send = (key: string, msg: Letter) => post(channelOf(key), seal(key, msg));
 
 // Messages never change, so each one is unlocked once. This keeps cheap phones quick.
 const opened = new Map<string, (Msg | null)[]>();
@@ -25,7 +27,7 @@ async function receive(keys: string[]): Promise<Msg[][]> {
 }
 
 /** Keeps a message until the relay has it, so a bad connection loses nothing. */
-export function queue(key: string, msg: Msg) {
+export function queue(key: string, msg: Letter) {
   save("ede2:outbox", [...load("ede2:outbox"), { id: newId(), key, msg }]);
 }
 
@@ -153,16 +155,20 @@ export async function syncStaff() {
   const staff = load("ede2:staff");
   if (staff?.key !== key) return;
   const sales = foldSales(staff.sales, msgs);
-  const used = new Set(sales.filter(s => s.id !== staff.current).map(s => s.index));
+  const used = doneWith({ ...staff, sales });
   const known = new Map([...foldSlots(msgs), ...staff.slots].map(s => [s.index, s]));
-  const { pricing: _, ...rest } = staff, pricing = foldPricing(msgs);
+  const { pricing: _, parked, ...rest } = staff, pricing = foldPricing(msgs);
   if (staff.stopped || wasStopped(msgs)) {
     // The sale on the screen may be finished, because its customer may be paying right now. Everything else goes.
     const now = sales.find(s => s.id === staff.current);
     return save("ede2:staff", { ...rest, stopped: true, sales: now ? [now] : [], slots: now ? staff.slots.filter(s => s.index === now.index) : [] });
   }
-  save("ede2:staff", { ...rest, ...(pricing && { pricing }), sales, slots: [...known.values()].filter(s => !used.has(s.index)).sort((a, b) => a.index - b.index) });
+  save("ede2:staff", { ...rest, ...(parked && { parked }), ...(pricing && { pricing }), sales, slots: [...known.values()].filter(s => !used.has(s.index)).sort((a, b) => a.index - b.index) });
 }
+
+/** Addresses whose sales are over on this phone, so it no longer needs to look at them. */
+const doneWith = (staff: Staff) =>
+  new Set(staff.sales.filter(s => s.id !== staff.current && !staff.parked?.includes(s.id)).map(s => s.index));
 
 export const freeSlots = (staff: Staff) => {
   const used = new Set(staff.sales.map(s => s.index));
@@ -204,12 +210,28 @@ export function closeSale(sale: Sale, paid: boolean, seen: bigint) {
   const msg: Msg = { t: "close", id: sale.id, paid, seen: seen.toString() };
   save("ede2:staff", { ...staff, sales: foldSales(staff.sales, [msg]) });
   queue(staff.key, msg);
+  // Tells anyone who still has the payment link not to use it.
+  const slot = staff.slots.find(s => s.index === sale.index);
+  if (slot) queue(keyFor(slot.address), { hint: paid ? "paid" : "cancelled" });
   void flush();
+}
+
+/** Leaves the sale on the screen waiting, so the attendant can serve someone else. */
+export function parkSale() {
+  const staff = load("ede2:staff");
+  if (!staff?.current || staff.stopped) return;
+  const { current, ...rest } = staff;
+  save("ede2:staff", { ...rest, parked: [...(staff.parked ?? []).filter(id => id !== current), current] });
+}
+
+export function openSale(id: string) {
+  const staff = load("ede2:staff");
+  if (staff && !staff.current) save("ede2:staff", { ...staff, current: id, parked: (staff.parked ?? []).filter(x => x !== id) });
 }
 
 export function leaveSale() {
   const staff = load("ede2:staff");
   if (!staff) return;
-  const { current: _, ...rest } = staff;
-  save("ede2:staff", staff.stopped ? { ...rest, sales: [], slots: [] } : { ...rest, slots: freeSlots(staff) });
+  const { current: _, ...rest } = staff, used = doneWith(rest);
+  save("ede2:staff", staff.stopped ? { ...rest, sales: [], slots: [] } : { ...rest, slots: staff.slots.filter(s => !used.has(s.index)) });
 }

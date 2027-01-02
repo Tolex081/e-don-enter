@@ -9,12 +9,12 @@ web
 ## Users
 - **Attendant:** stands at a shop counter with a customer waiting, holding an ordinary phone, often in bright daylight. Must know if the money has entered before releasing goods.
 - **Shop owner:** often away from the shop. Wants staff to confirm payments without showing them the balance.
-- **Customer:** pays from their own phone after scanning a QR code. May not know much about crypto.
+- **Customer:** pays from their own phone after scanning a QR code, tapping a picture code or opening a link they were sent. May not know much about crypto.
 
 First users are in Nigeria. The product is not limited to Nigeria.
 
 ## Product Purpose
-A payment checker for shops that accept USDT or USDC through AnomaPay on BNB Chain. The attendant types an amount and shows a QR code, the customer pays privately, and the attendant's screen says "E don enter!" Success is a sale confirmed without calling the owner and without anyone seeing the owner's money.
+A payment checker for shops that accept USDT or USDC through AnomaPay on BNB Chain. The attendant types an amount and shows a QR code or picture code, or sends a link. The customer pays privately, and the attendant's screen says "E don enter!" Success is a sale confirmed without calling the owner and without anyone seeing the owner's money.
 
 ## Positioning
 Your staff can confirm the payment without seeing your money. Attendants hold keys that can look at their own sales and cannot spend.

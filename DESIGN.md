@@ -30,6 +30,8 @@ comparison, what AnomaPay does, and a way in. Amounts are examples and it says s
 ## Parts
 
 - **Keypad:** three umbrella panels (orange, sun, turquoise) with dark numbers. A real keyboard works too.
+- **Picture code:** the market goods from `src/ui/Goods.tsx`, always with their names, numbered on the attendant's phone. Their order is
+  part of the code, so never reorder, add or remove one without changing both phones at once.
 - **Owner's tabs:** Sales, Attendants, Prices, at the bottom. A small count marks a tab that needs a look.
 - **Close of day:** one strip of awning for each attendant, in their badge colour, with the total in ink.
 - **Receipt:** paper torn from a till roll.

@@ -2,10 +2,12 @@ import { isValidPayAddress } from "@anomaorg/anoma-app-sdk";
 import { isCurrency, type Price } from "./price";
 import { TOKENS, type Symbol } from "./tokens";
 
-/** What the customer's phone learns from the QR code. */
+/** What the customer's phone learns from the QR code, the link or the picture code. */
 export type PayRequest = { address: string; symbol: Symbol; due: bigint; expires: number; shop: string; price?: Price };
 
 export const QR_LIFE_MS = 15 * 60_000;
+/** A link sent to someone who isn't in the shop. */
+export const LINK_LIFE_MS = 24 * 3600_000;
 
 export const encodeRequest = (r: PayRequest) =>
   `#/pay/${r.address}/${r.symbol}/${r.due}/${r.expires}/${encodeURIComponent(r.shop)}` + (r.price ? `/${r.price.code}/${r.price.amount}` : "");

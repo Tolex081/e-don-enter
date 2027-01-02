@@ -3,15 +3,15 @@ import { decodeRequest, type PayRequest } from "../core/request";
 import { LIVE } from "../mode";
 import { payLink } from "../pay/anomapay";
 import { demoSender, OUTCOME_KEY, type DemoOutcome } from "../pay/demo";
-import { tell } from "../pay/hints";
+import { heard, tell } from "../pay/hints";
 import type { PayResult, PayStage } from "../pay/source";
 import { showPrice } from "../core/price";
 import { load, save } from "../store";
-import { Confirm, Icon, money, TopBar } from "./parts";
+import { Confirm, Icon, money, TopBar, useRepeat } from "./parts";
 
 export function PayScreen({ hash }: { hash: string }) {
   const request = useMemo(() => decodeRequest(hash), [hash]);
-  if (!request) return <Stop title="This payment link is not complete" text="Ask the attendant to show the QR code again, then scan it." />;
+  if (!request) return <Stop title="This payment link is not complete" text="Part of it is missing. Ask the shop to send it again, or scan the QR code on the attendant's phone." />;
   return <Pay request={request} />;
 }
 
@@ -27,6 +27,12 @@ function Pay({ request }: { request: PayRequest }) {
   const [before] = useState(() => load("ede2:sent").some(s => s.address === request.address && s.due === request.due.toString()));
   const price = money(request.due, request.symbol);
   useEffect(() => { if (!late) tell(request.address, "opened"); }, [late, request.address]);
+
+  // A link can be opened long after the sale. If we can't ask, the page works as before.
+  const [over, setOver] = useState<"paid" | "cancelled">();
+  useRepeat(async () => {
+    if (!over) await heard(request.address).then(h => setOver(h.has("paid") ? "paid" : h.has("cancelled") ? "cancelled" : undefined), () => undefined);
+  }, 4000);
 
   const pay = async () => {
     if (Date.now() > request.expires) return setLate(true);
@@ -49,7 +55,9 @@ function Pay({ request }: { request: PayRequest }) {
         <PayAgain price={price} onYes={pay} />
       </div></>
     );
-  if (late) return <Stop title="This QR code is too old" text="No money left your account. Ask the attendant to show the QR code again, then scan it." />;
+  if (over === "paid") return <Stop title="This sale is paid" text={`The shop's phone says ${price} has entered, so don't pay again. If that's wrong, ask the shop to start a new sale.`} />;
+  if (over === "cancelled") return <Stop title="The shop cancelled this sale" text="Don't pay with this link. If you still want to buy, ask the shop for a new one." />;
+  if (late) return <Stop title="This payment link is too old" text="No money left your account. Ask the shop for a new one." />;
 
   const failed = step.at === "done" ? step.result : undefined;
   return (

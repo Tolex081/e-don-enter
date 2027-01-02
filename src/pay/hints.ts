@@ -1,11 +1,13 @@
-// Small notes from the customer's page, so the attendant knows the code was scanned.
-// Anyone who has seen the QR code could send one, so they never count as payment. Only the money itself does.
+// Small notes about one sale between the customer's page and the attendant's phone: the page was opened, the sale was cancelled.
+// Anyone who has the payment link could send one, so they never count as payment. Only the money itself does.
 import { sha256 } from "@noble/hashes/sha2";
 import { utf8ToBytes } from "@noble/hashes/utils";
 import { channelOf, poll, post, seal, toUrl, unseal } from "./relay";
 
-export type Hint = "opened" | "paying";
-const keyFor = (address: string) => toUrl(sha256(utf8ToBytes(`e-don-enter:hint:${address}`)));
+const ALL = ["opened", "paying", "paid", "cancelled"] as const;
+/** The customer's page says the first two. The attendant's phone says the last two, so an old link isn't paid by mistake. */
+export type Hint = typeof ALL[number];
+export const keyFor = (address: string) => toUrl(sha256(utf8ToBytes(`e-don-enter:hint:${address}`)));
 const sent = new Set<string>();
 
 export function tell(address: string, hint: Hint) {
@@ -18,5 +20,5 @@ export function tell(address: string, hint: Hint) {
 export async function heard(address: string): Promise<Set<Hint>> {
   const key = keyFor(address), [entries = []] = await poll([channelOf(key)]);
   const hints = entries.map(e => (unseal(key, e.blob) as { hint?: unknown } | null | undefined)?.hint);
-  return new Set(hints.filter((h): h is Hint => h === "opened" || h === "paying"));
+  return new Set(hints.filter((h): h is Hint => ALL.includes(h as Hint)));
 }

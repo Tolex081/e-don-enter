@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { parseAmount } from "../core/amount";
 import { checkSale, type Check } from "../core/check";
 import type { WatchSlot } from "../core/keys";
-import { encodeRequest, QR_LIFE_MS } from "../core/request";
+import { encodeRequest, LINK_LIFE_MS, QR_LIFE_MS } from "../core/request";
 import { CURRENCIES, parseRate, rateNow, showPrice, todaysRates, toToken, type Price, type Rates } from "../core/price";
 import type { Sale } from "../core/sync";
 import { TOKENS, type Symbol } from "../core/tokens";
@@ -10,15 +10,18 @@ import { LIVE } from "../mode";
 import { paymentSource } from "../pay";
 import { demoPay, OFFLINE_KEY } from "../pay/demo";
 import { isKey } from "../pay/relay";
-import { claimSale, closeSale, freeSlots, joinShop, leaveSale, readInvite, syncStaff } from "../shop";
+import { claimSale, closeSale, freeSlots, joinShop, leaveSale, openSale, parkSale, readInvite, syncStaff } from "../shop";
 import { expectedOf, LOW, save, useStored, type Staff } from "../store";
 import { announce, getReady, SAYINGS } from "../voice";
 import { dayOf } from "./Day";
 import { Confirm, Field, Icon, money, Qr, TopBar, useRepeat } from "./parts";
 import { Coin, Confetti } from "./Entered";
 import { Keypad } from "./Keypad";
+import { PictureCode } from "./Pictures";
 import { Progress } from "./Progress";
 import { Receipt } from "./Receipt";
+import { SendLink } from "./SendLink";
+import { Parked, useParked } from "./Parked";
 
 type Invite = "looking" | "offline" | "empty" | "stopped" | { shop: string; name: string };
 
@@ -101,6 +104,7 @@ export function StaffScreen() {
 }
 
 function NewSale({ staff }: { staff: Staff }) {
+  useParked(staff);
   const [text, setText] = useState("");
   const [symbol, setSymbol] = useState<Symbol>("USDT");
   const [error, setError] = useState<string>();
@@ -153,6 +157,7 @@ function NewSale({ staff }: { staff: Staff }) {
     <>
       <TopBar title={staff.shop} back="#/" />
       <form className="page" onSubmit={start} noValidate>
+        <Parked staff={staff} paid />
         {free.length === 0 ? (
           <p className="lead">You can't start a sale because your private addresses are finished. Ask the owner to add more. They will show here by themselves.</p>
         ) : (
@@ -184,6 +189,7 @@ function NewSale({ staff }: { staff: Staff }) {
             )}
           </>
         )}
+        <Parked staff={staff} />
         {done.length > 0 && (
           <section aria-labelledby="mine">
             <h2 id="mine">Your sales today</h2>
@@ -204,6 +210,9 @@ function NewSale({ staff }: { staff: Staff }) {
 
 const symbols = Object.keys(TOKENS) as Symbol[];
 const showRate = (code: string, rate: string) => showPrice({ code, amount: (parseRate(rate)! / 10_000n).toString() });
+
+type Way = "qr" | "pictures" | "link";
+const ways: [Way, string][] = [["qr", "QR code"], ["pictures", "Pictures"], ["link", "Send link"]];
 
 function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: string }) {
   const expected = useMemo(() => expectedOf(sale), [sale]);
@@ -246,8 +255,10 @@ function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: str
     const t = window.setInterval(() => setIssued(Date.now()), QR_LIFE_MS / 3);
     return () => window.clearInterval(t);
   }, []);
-  const link = window.location.origin + window.location.pathname
-    + encodeRequest({ address: slot.address, symbol: sale.symbol, due, expires: issued + QR_LIFE_MS, shop, ...(due === expected.amount && sale.price && { price: sale.price }) });
+  const site = window.location.origin + window.location.pathname;
+  const ask = (life: number) => encodeRequest({ address: slot.address, symbol: sale.symbol, due, expires: issued + life, shop, ...(due === expected.amount && sale.price && { price: sale.price }) });
+  const request = ask(QR_LIFE_MS), link = site + request;
+  const [way, setWay] = useState<Way>("qr");
 
   const price = money(expected.amount, sale.symbol) + (sale.price ? ` (${showPrice(sale.price)})` : "");
   const says = {
@@ -273,17 +284,28 @@ function Watching({ sale, slot, shop }: { sale: Sale; slot: WatchSlot; shop: str
           <h1 lang={check.kind === "paid" ? "pcm" : undefined}>{says.big}</h1>
           <p>{says.small}</p>
         </div>
-        {check.kind !== "paid" && <Qr link={link} label="QR code for the customer to scan">Customer scans this to pay <strong>{money(due, sale.symbol)}</strong></Qr>}
+        {check.kind !== "paid" && <>
+          <fieldset className="choice three ways">
+            <legend className="unseen">How will the customer pay?</legend>
+            {ways.map(([id, words]) => <label key={id}><input type="radio" name="way" checked={way === id} onChange={() => setWay(id)} /><span>{words}</span></label>)}
+          </fieldset>
+          {way === "qr" && <Qr link={link} label="QR code for the customer to scan">Customer scans this to pay <strong>{money(due, sale.symbol)}</strong></Qr>}
+          {way === "pictures" && <PictureCode request={request} />}
+          {way === "link" && <SendLink link={site + ask(LINK_LIFE_MS)} shop={shop}
+            price={due === expected.amount && sale.price ? `${showPrice(sale.price)} (${money(due, sale.symbol)})` : money(due, sale.symbol)} />}
+        </>}
         {LIVE && check.kind !== "paid" && window.location.hostname === "localhost" &&
           <a className="quiet" href={link} target="_blank" rel="noreferrer">Testing on this computer? Open the customer's page</a>}
         {check.kind === "waiting" && <Progress address={slot.address} since={sale.createdAt} {...(checked && { checked })} />}
         <div className="after">
           {check.kind === "paid"
             ? <><button className="onstate" onClick={finish} autoFocus>New sale</button><Receipt sale={sale} shop={shop} extra={check.extra} /></>
-            : <Confirm label="Cancel sale" yes="Cancel sale" onYes={finish}
+            : <><button className="secondary" onClick={parkSale}>Serve the next customer</button>
+              <p className="muted">This sale keeps waiting, and you can open it again.</p>
+              <Confirm label="Cancel sale" yes="Cancel sale" onYes={finish}
                 question={entered.current > 0n
                   ? `${money(entered.current, sale.symbol)} has already entered. If you cancel, tell the owner to return it.`
-                  : "If the customer has already sent the money, only the owner will see it arrive."} />}
+                  : "If the customer has already sent the money, only the owner will see it arrive."} /></>}
         </div>
       </section>
       {!LIVE && <DemoCustomer sale={sale} slot={slot} check={check} link={link} />}

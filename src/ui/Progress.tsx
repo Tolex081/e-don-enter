@@ -20,7 +20,7 @@ export function Progress({ address, since, checked }: { address: string; since: 
   }, 2000);
   const paying = hints.has("paying"), opened = paying || hints.has("opened");
   const waited = Math.max(0, Math.floor((now - since) / 1000));
-  const steps = [["Customer scanned the code", opened], ["Customer went to pay", paying], ["Money entered", false]] as const;
+  const steps = [["Customer opened it", opened], ["Customer went to pay", paying], ["Money entered", false]] as const;
   const at = steps.findIndex(([, done]) => !done);
   return (
     <div className="progress">

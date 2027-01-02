@@ -41,10 +41,18 @@ try {
   await green();
   ok("a good payment turns the attendant's screen green");
 
+  // Even if it can't ask the shop, the page remembers what this phone did.
+  await cust.route("**/api/read", r => r.abort("internetdisconnected"));
   await cust.reload();
   await cust.getByText("may have already sent").waitFor();
   assert.equal(await cust.getByRole("button", { name: /privately/ }).count(), 0);
-  ok("opening the same QR code again warns before paying twice");
+  await cust.unroute("**/api/read");
+  await cust.getByText("This sale is paid").waitFor();
+  const other = await t.phone();
+  await other.goto(link);
+  await other.getByText("This sale is paid").waitFor();
+  assert.equal(await other.getByRole("button", { name: /privately/ }).count(), 0);
+  ok("opening the same link again warns before paying twice, and on any phone says the sale is paid");
   await press(staff, "New sale");
 
   const cust2 = await t.phone();
@@ -61,11 +69,11 @@ try {
   const old = third.replace(/\/\d{13}\//, "/1600000000000/");
   const cust3 = await t.phone();
   await cust3.goto(old);
-  await cust3.getByText("This QR code is too old").waitFor();
+  await cust3.getByText("This payment link is too old").waitFor();
   await cust3.goto("about:blank");
   await cust3.goto(third.slice(0, 120));
   await cust3.getByText("This payment link is not complete").waitFor();
-  ok("old and damaged QR codes are refused");
+  ok("old and damaged links are refused");
 
   await t.tab(owner, "Sales");
   await press(owner, "See the fee for USDT");

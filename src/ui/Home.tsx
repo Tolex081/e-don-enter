@@ -28,6 +28,7 @@ function Doors() {
     <div className="stack">
       <a className="button primary" href="#/owner">{owner ? `Open ${owner.shop} as the owner` : "I own the shop"}</a>
       <a className="button staff" href="#/staff">{staff ? `Take a payment as ${staff.name}` : "I'm an attendant"}</a>
+      <a className="button customer" href="#/pictures">I'm paying with pictures</a>
       <a className="quiet" href={LIVE ? "/demo/" : "/"}>{LIVE ? "Try it with pretend money first" : "Use real money"}</a>
       {(owner || staff) && (LIVE
         ? <Confirm label="Remove this shop from this phone" yes="Remove it" onYes={clearPhone}

@@ -60,10 +60,17 @@ Each phase ends with something to try. The next one starts after you approve it.
 - [x] Close of day
 - [x] Live progress while waiting
 
+### Added on 2 January
+- [x] Picture code: six market pictures instead of a QR code
+- [x] Send the payment link to a customer who isn't in the shop (works for 24 hours)
+- [x] Leave a sale waiting and serve the next customer
+- [x] A paid or cancelled sale's link says so
+- [ ] Ask someone outside to review the picture code's key exchange
+
 ### Phase 5: Submit (12-14 Jan)
 - [x] README
 - [x] Public code link: https://github.com/Tolex081/e-don-enter
-- [ ] Video pitch
+- [x] Video pitch and a short ad (made, not yet posted)
 - [ ] X post
 - [ ] HackQuest submission, with 15 Jan left spare
 

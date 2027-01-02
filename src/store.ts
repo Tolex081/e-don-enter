@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { WatchSlot } from "./core/keys";
 import type { Msg, Sale } from "./core/sync";
 import type { Pricing } from "./core/price";
+import type { Hint } from "./pay/hints";
 import { BNB_CHAIN, TOKENS, type Symbol } from "./core/tokens";
 import { LIVE } from "./mode";
 import type { Voice } from "./voice";
@@ -10,7 +11,9 @@ import type { Voice } from "./voice";
 export type Attendant = { id: string; name: string; from: number[]; key: string; sales: Sale[]; stopped?: boolean };
 /** `saved` means the owner has written down the words that bring this shop back. Real money only. */
 export type Owner = { shop: string; master: `0x${string}`; nextIndex: number; attendants: Attendant[]; saved?: boolean; pricing?: Pricing };
-export type Staff = { key: string; shop: string; name: string; slots: WatchSlot[]; sales: Sale[]; current?: string; pricing?: Pricing; stopped?: boolean };
+export type Staff = { key: string; shop: string; name: string; slots: WatchSlot[]; sales: Sale[]; current?: string; pricing?: Pricing; stopped?: boolean;
+  /** Sales this phone left waiting while it serves someone else, oldest first. */
+  parked?: string[] };
 export type Gathered = { ids: string[]; balance: Record<Symbol, string> };
 /** Payments this customer's phone has sent or may have sent, so it can warn before paying twice. */
 export type Sent = { address: string; due: string };
@@ -19,7 +22,7 @@ export type Seen = {
   upTo: number;
   payments: { id: string; token: string; amount: string; at: number; spentTag?: string; collected?: boolean }[];
 };
-export type Waiting = { id: string; key: string; msg: Msg };
+export type Waiting = { id: string; key: string; msg: Msg | { hint: Hint } };
 
 // Each phone keeps only its own data here.
 type Shape = {

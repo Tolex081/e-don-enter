@@ -79,6 +79,10 @@ try {
   await act("Cancel sale");
   await blank.goto("about:blank");
   await blank.goto(late);
+  await blank.getByText("The shop cancelled this sale").waitFor();
+  // A customer whose page can't hear about the cancel may still pay, and the owner must see that money.
+  await blank.route("**/api/read", r => r.abort("internetdisconnected"));
+  await blank.reload();
   await press(blank, "Pay 25\u00a0USDT privately");
   await owner.getByText("25 USDT came after the sale was cancelled").waitFor();
   assert.equal(await owner.getByText("Paid", { exact: true }).count(), 2);

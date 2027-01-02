@@ -13,8 +13,8 @@ the owner, trusts a screenshot that may be fake, or is given the owner's account
 
 With E Don Enter:
 
-1. The **attendant** types an amount and shows a QR code. Their screen asks "Has it entered?"
-2. The **customer** scans it, sees who can see what, and pays privately in USDT or USDC with
+1. The **attendant** types an amount and shows a QR code, shows six pictures, or sends a link. Their screen asks "Has it entered?"
+2. The **customer** opens it on their own phone, sees who can see what, and pays privately in USDT or USDC with
    [AnomaPay](https://anomapay.app) on BNB Chain.
 3. The attendant's screen turns green: **"E don enter!"**
 
@@ -24,7 +24,10 @@ Also in the app:
 
 - **Prices in your own money.** Type ₦15,000 and the customer pays the same value in USDT, at today's rate or the owner's own.
   The shop receives USDT or USDC, not naira.
-- **Live progress.** The attendant sees when the customer scans the code and goes to pay. Only the money turns the screen green.
+- **Picture code.** No camera needed: the customer taps the same six market pictures they see on the attendant's phone.
+- **Send a link** on WhatsApp or any app to a customer who isn't in the shop. It works for 24 hours, and the sale keeps waiting
+  while the attendant serves others. Once it's paid or cancelled, the link says so.
+- **Live progress.** The attendant sees when the customer opens the payment and goes to pay. Only the money turns the screen green.
 - **A spoken "E don enter!"**, never with the amount.
 - **Receipts** to send or save, and a **close of day** total for each attendant.
 - **Stop an attendant**, or give them a new link.
@@ -39,6 +42,13 @@ Also in the app:
 - A payment counts only if AnomaPay's payment program made it, it matches what BNB Chain recorded, and the owner can
   spend it. AnomaPay's contract counts its payments, so if our list is missing one, the app says "Can't check right now".
 - The owner collects each sale's money into their own AnomaPay account.
+
+## How the picture code stays private
+
+Six pictures would be easy to guess, so they are never sent or used as a key. The two phones use them in a password-based key
+exchange (`src/core/pictures.ts`, modelled on CPace), so our server passes the messages on without learning the pictures, the shop or
+the price, and has nothing it can test guesses against. Someone joining in gets one guess per try, and after four tries or
+five minutes the pictures change. We wrote this exchange on top of a well-known library, and nobody outside has reviewed it.
 
 ## What to know before using it
 

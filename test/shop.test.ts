@@ -1,10 +1,11 @@
 import { initSdk } from "@anomaorg/anoma-app-sdk";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { startServer } from "../server/server.mjs";
-import { claimSale, closeSale, createShop, flush, joinShop, leaveSale, readInvite, restoreShop, stopAttendant, syncOwner, syncStaff } from "../src/shop";
+import { claimSale, closeSale, createShop, flush, joinShop, leaveSale, openSale, parkSale, readInvite, restoreShop, stopAttendant, syncOwner, syncStaff } from "../src/shop";
 import { foldSales } from "../src/core/sync";
 import { TOKENS } from "../src/core/tokens";
 import { demoPay } from "../src/pay/demo";
+import { heard } from "../src/pay/hints";
 import { load } from "../src/store";
 
 let relay: Awaited<ReturnType<typeof startServer>>;
@@ -80,4 +81,50 @@ it("the owner ignores sales announced after the stop", () => {
   const sale = (id: string, index: number) => ({ t: "sale" as const, id, index, amount: "5", symbol: "USDT" as const, createdAt: 1 });
   expect(foldSales([], [sale("a", 1), { t: "stop" }, sale("b", 2), { t: "close", id: "a", paid: true, seen: "5" }]))
     .toMatchObject([{ id: "a", closed: { paid: true } }]);
+});
+
+it("a sale left waiting keeps its address while others are served, and is forgotten when it ends", async () => {
+  localStorage.clear();
+  createShop("Ade Phones", "Musa");
+  const sent = async () => { while (load("ede2:outbox").length) { await flush(); await new Promise(r => setTimeout(r, 5)); } };
+  await sent();
+  await joinShop(load("ede2:owner")!.attendants[0]!.key, { shop: "Ade Phones", name: "Musa" });
+  const held = () => load("ede2:staff")!.slots.map(s => s.index);
+  const first = (await claimSale(5n, "USDT"))!;
+  parkSale();
+  expect(load("ede2:staff")).toMatchObject({ parked: [first.id] });
+  expect(load("ede2:staff")!.current).toBeUndefined();
+  const second = (await claimSale(6n, "USDT"))!;
+  expect(second.index).not.toBe(first.index);
+  closeSale(second, false, 0n);
+  leaveSale();
+  await sent();
+  await syncStaff();
+  expect(held(), "the waiting sale can still be checked").toContain(first.index);
+  expect(held(), "a cancelled sale's address is dropped").not.toContain(second.index);
+  openSale(first.id);
+  expect(load("ede2:staff")).toMatchObject({ current: first.id, parked: [] });
+  const address = load("ede2:staff")!.slots.find(s => s.index === first.index)!.address;
+  closeSale(load("ede2:staff")!.sales.find(s => s.id === first.id)!, true, 5n);
+  leaveSale();
+  await sent();
+  await syncStaff();
+  expect(held()).not.toContain(first.index);
+  expect([...await heard(address)], "old links learn that the sale is paid").toEqual(["paid"]);
+});
+
+it("stopping an attendant also drops the sales they left waiting", async () => {
+  localStorage.clear();
+  createShop("Ade Phones", "Musa");
+  const sent = async () => { while (load("ede2:outbox").length) { await flush(); await new Promise(r => setTimeout(r, 5)); } };
+  await sent();
+  const { id, key } = load("ede2:owner")!.attendants[0]!;
+  await joinShop(key, { shop: "Ade Phones", name: "Musa" });
+  await claimSale(5n, "USDT");
+  parkSale();
+  stopAttendant(id);
+  await sent();
+  await syncStaff();
+  expect(load("ede2:staff")).toMatchObject({ stopped: true, sales: [], slots: [] });
+  expect(load("ede2:staff")!.parked).toBeUndefined();
 });
